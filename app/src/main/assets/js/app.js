@@ -4,13 +4,19 @@
   const $ = (id) => document.getElementById(id);
   const B = window.AndroidBridge || null;
   const K = { set: 'chronoage_settings_v2', prof: 'age_calculator_profiles_v1', dob: 'chronoage_dob_v2', ev: 'chronoage_event_v2' };
-  const DEF = { theme: 'auto', accent: 'violet', splash: true, haptic: true, ticker: true, life: 80 };
+  const DEF = { theme: 'auto', accent: 'violet', splash: true, haptic: true, ticker: true, life: 80,
+    n: { daily: false, weekly: false, monthly: false, bday: false, event: false, time: '09:00', wday: 2, mday: 1 } };
+  let pushT = null;
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+    set(k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+      if (B && B.setReminders) { clearTimeout(pushT); pushT = setTimeout(pushN, 400); }
+    },
     clear() { try { Object.values(K).forEach((k) => localStorage.removeItem(k)); } catch (_) {} }
   };
   let S = Object.assign({}, DEF, store.get(K.set, {}));
+  S.n = Object.assign({}, DEF.n, S.n);
   let last = null, tickBase = 0, toastT = null, splashT = null, op = 1, wipeArm = false;
   const fmt = (n) => Number(n).toLocaleString('en-US');
   const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
@@ -48,6 +54,7 @@
   $('s-life').addEventListener('change', () => { S.life = Math.min(120, Math.max(40, parseInt($('s-life').value, 10) || 80)); $('s-life').value = S.life; saveS(); render(); });
   $('wipe').addEventListener('click', () => {
     if (!wipeArm) { wipeArm = true; $('wipe').textContent = 'Tap again to confirm'; setTimeout(() => { wipeArm = false; $('wipe').textContent = 'Clear all data'; }, 3000); return; }
+    if (B && B.setReminders) { try { B.setReminders('{}'); } catch (_) {} }
     store.clear(); S = Object.assign({}, DEF); wipeArm = false; location.reload();
   });
   if (B && B.version) { try { $('ver').textContent = B.version(); } catch (_) {} }
@@ -201,7 +208,41 @@
     if (!E.parseLocalDate($('evdate').value)) return toast('Event date chuniye');
     store.set(K.ev, { name: $('evname').value.trim() || 'Event', date: $('evdate').value }); event(); toast('Event saved'); haptic();
   });
-  $('evclear').addEventListener('click', () => { try { localStorage.removeItem(K.ev); } catch (_) {} $('evname').value = ''; $('evdate').value = ''; event(); haptic(); });
+  $('evclear').addEventListener('click', () => { store.set(K.ev, null); $('evname').value = ''; $('evdate').value = ''; event(); haptic(); });
+
+  /* ---------- Notifications ---------- */
+  function pushN() {
+    if (!B || !B.setReminders) return;
+    const n = S.n, ev = store.get(K.ev, null);
+    const cfg = { time: n.time, wday: n.wday, mday: n.mday, dob: store.get(K.dob, '') || '',
+      daily: n.daily, weekly: n.weekly, monthly: n.monthly, bday: n.bday,
+      profiles: profs().map((p) => ({ name: p.name, dob: p.dob })),
+      event: n.event && ev ? { name: ev.name, date: ev.date } : null };
+    try { B.setReminders(JSON.stringify(cfg)); } catch (_) {}
+  }
+  let permDenied = false;
+  function nStatus() {
+    const ok = !!(B && B.notifEnabled && B.notifEnabled());
+    $('nstatus').textContent = !B ? 'Notifications sirf Android app mein kaam karte hain.' : ok ? '✅ Notifications allowed hain.' : '⚠️ Notifications band hain — "Allow" dabaiye.';
+    $('nperm').classList.toggle('hidden', !B || ok); $('ntest').classList.toggle('hidden', !B || !ok);
+    $('nperm').textContent = permDenied ? 'Open settings' : 'Allow notifications';
+  }
+  window.__onNotifPerm = (ok) => { permDenied = !ok; nStatus(); toast(ok ? 'Notifications on 🔔' : 'Allow nahi hua — Open settings dabaiye'); if (ok) pushN(); };
+  $('nperm').addEventListener('click', () => { if (!B) return; haptic(); permDenied && B.openNotifSettings ? B.openNotifSettings() : B.requestNotifPermission(); });
+  $('ntest').addEventListener('click', () => { haptic(); B && B.testNotification && B.testNotification(); toast('Test notification bheja'); });
+  ['daily', 'weekly', 'monthly', 'bday', 'event'].forEach((k) => {
+    $('n-' + k).checked = !!S.n[k];
+    $('n-' + k).addEventListener('change', () => {
+      S.n[k] = $('n-' + k).checked; saveS(); haptic();
+      if (S.n[k] && B && B.notifEnabled && !B.notifEnabled()) B.requestNotifPermission();
+    });
+  });
+  for (let i = 1; i <= 28; i++) $('n-mday').insertAdjacentHTML('beforeend', '<option value="' + i + '">' + i + '</option>');
+  $('n-time').value = S.n.time; $('n-wday').value = S.n.wday; $('n-mday').value = S.n.mday;
+  $('n-time').addEventListener('change', () => { S.n.time = $('n-time').value || '09:00'; saveS(); });
+  $('n-wday').addEventListener('change', () => { S.n.wday = Number($('n-wday').value); saveS(); });
+  $('n-mday').addEventListener('change', () => { S.n.mday = Number($('n-mday').value); saveS(); });
+  document.addEventListener('visibilitychange', nStatus);
 
   /* ---------- Init ---------- */
   const hr = new Date().getHours();
@@ -210,5 +251,5 @@
   dob.max = td; target.value = td; dob.value = store.get(K.dob, '') || '';
   $('tbase').value = td; $('c1').value = ''; $('c2').value = td;
   const sev = store.get(K.ev, null); if (sev) { $('evname').value = sev.name; $('evdate').value = sev.date; }
-  applyTheme(); renderProfiles(); render(); compare(); dateCalc(); event();
+  applyTheme(); renderProfiles(); nStatus(); pushN(); render(); compare(); dateCalc(); event();
 })();
