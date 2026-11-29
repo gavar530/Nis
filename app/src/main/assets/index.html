@@ -168,9 +168,23 @@
       <label class="sw"><span>Live seconds counter<small>Home par ticking counter</small></span><input id="s-ticker" type="checkbox" /><i></i></label>
       <label class="fld life"><span>Life expectancy (years)</span><input id="s-life" type="number" min="40" max="120" inputmode="numeric" /></label>
     </div>
+    <div class="card"><h3>🔔 Notifications</h3>
+      <p id="nstatus" class="muted sm">—</p>
+      <div class="btn-row"><button id="nperm" class="btn btn-sm" type="button">Allow notifications</button><button id="ntest" class="btn btn-ghost btn-sm" type="button">Send test</button></div>
+      <label class="sw"><span>Daily update<small>Roz ek chhota age / fun-fact reminder</small></span><input id="n-daily" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Weekly check-in<small>Har hafte ek age update</small></span><input id="n-weekly" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Monthly update<small>Har mahine ek milestone note</small></span><input id="n-monthly" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Birthday alerts<small>Aapka + saved logon ka: 1 din pehle aur birthday par</small></span><input id="n-bday" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Event reminder<small>Tools mein save kiye event ka: 1 din pehle aur din par</small></span><input id="n-event" type="checkbox" /><i></i></label>
+      <div class="grid3 gt">
+        <label class="fld"><span>Time</span><input id="n-time" type="time" value="09:00" /></label>
+        <label class="fld"><span>Weekly day</span><select id="n-wday"><option value="2">Mon</option><option value="3">Tue</option><option value="4">Wed</option><option value="5">Thu</option><option value="6">Fri</option><option value="7">Sat</option><option value="1">Sun</option></select></label>
+        <label class="fld"><span>Monthly date</span><select id="n-mday"></select></label>
+      </div>
+    </div>
     <div class="card"><h3>Data &amp; About</h3>
       <div class="btn-row"><button id="shareapp" class="btn btn-sm" type="button"><svg class="ic"><use href="#i-share"/></svg>Share app</button><button id="wipe" class="btn btn-danger btn-sm" type="button">Clear all data</button></div>
-      <div class="about"><svg class="logo-sm"><use href="#logo"/></svg><div><b>ChronoAge <span id="ver">2.0.0</span></b><p class="muted sm">Open source • MIT License<br />100% offline — koi permission, ad ya tracking nahi.</p></div></div>
+      <div class="about"><svg class="logo-sm"><use href="#logo"/></svg><div><b>ChronoAge <span id="ver">2.0.0</span></b><p class="muted sm">Open source • MIT License<br />100% offline — internet, ad ya tracking nahi. Sirf optional notification permission.</p></div></div>
     </div>
   </section>
   </main>
