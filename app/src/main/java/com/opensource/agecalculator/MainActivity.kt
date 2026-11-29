@@ -1,6 +1,12 @@
 package com.opensource.agecalculator
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -21,6 +27,14 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
 
+    private fun js(code: String) { if (::webView.isInitialized) webView.evaluateJavascript(code, null) }
+
+    private fun notifOn() = NotificationManagerCompat.from(this).areNotificationsEnabled()
+
+    private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        js("window.__onNotifPerm && window.__onNotifPerm($ok)")
+    }
+
     /** Small, safe bridge — only loads local bundled assets, never remote pages. */
     inner class Bridge {
         @JavascriptInterface
@@ -39,6 +53,34 @@ class MainActivity : AppCompatActivity() {
         fun haptic() = runOnUiThread {
             webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
+
+        @JavascriptInterface
+        fun setReminders(json: String) = Notifier.saveConfig(this@MainActivity, json)
+
+        @JavascriptInterface
+        fun notifEnabled(): Boolean = notifOn()
+
+        @JavascriptInterface
+        fun requestNotifPermission() = runOnUiThread {
+            when {
+                notifOn() -> js("window.__onNotifPerm && window.__onNotifPerm(true)")
+                Build.VERSION.SDK_INT >= 33 -> notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> openNotifSettings()
+            }
+        }
+
+        @JavascriptInterface
+        fun openNotifSettings() = runOnUiThread {
+            val i = if (Build.VERSION.SDK_INT >= 26) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            }
+            startActivity(i)
+        }
+
+        @JavascriptInterface
+        fun testNotification() = Notifier.show(this@MainActivity, "test", "", "")
 
         @JavascriptInterface
         fun version(): String = try {
@@ -64,6 +106,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
         applyBars(false)
+        Notifier.createChannels(this)
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
