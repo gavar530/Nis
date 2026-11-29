@@ -23,21 +23,38 @@ window.AgeCalcEngine = (function () {
     return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
   }
 
-  function calcCalendarDiff(startDate, endDate) {
-    let years = endDate.getFullYear() - startDate.getFullYear();
-    let months = endDate.getMonth() - startDate.getMonth();
-    let days = endDate.getDate() - startDate.getDate();
+  function utcDays(a, b) {
+    return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+  }
 
-    if (days < 0) {
-      months -= 1;
-      const prevMonthDays = new Date(endDate.getFullYear(), endDate.getMonth(), 0).getDate();
-      days += prevMonthDays;
-    }
-    if (months < 0) {
-      years -= 1;
-      months += 12;
-    }
-    return { years, months, days };
+  function addMonths(date, n) {
+    const m = date.getMonth() + n;
+    const last = new Date(date.getFullYear(), m + 1, 0).getDate();
+    return new Date(date.getFullYear(), m, Math.min(date.getDate(), last));
+  }
+
+  function addToDate(date, n, unit) {
+    if (unit === 'months') return addMonths(date, n);
+    if (unit === 'years') return addMonths(date, n * 12);
+    const k = unit === 'weeks' ? 7 : 1;
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n * k);
+  }
+
+  function calcCalendarDiff(s, e) {
+    let months = (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth();
+    if (e.getDate() < s.getDate()) months -= 1;
+    months = Math.max(0, months);
+    const days = utcDays(addMonths(s, months), e);
+    return { years: Math.floor(months / 12), months: months % 12, days };
+  }
+
+  function getGeneration(y) {
+    if (y <= 1945) return 'Silent Gen';
+    if (y <= 1964) return 'Baby Boomer';
+    if (y <= 1980) return 'Gen X';
+    if (y <= 1996) return 'Millennial';
+    if (y <= 2012) return 'Gen Z';
+    return 'Gen Alpha';
   }
 
   function getWesternZodiac(month, day) {
@@ -94,9 +111,9 @@ window.AgeCalcEngine = (function () {
     }
 
     const msPerDay = 86400000;
-    const daysLeft = Math.round((nextBday - refMid) / msPerDay);
-    const totalCycleDays = Math.max(1, Math.round((nextBday - prevBday) / msPerDay));
-    const elapsedDays = Math.max(0, Math.round((refMid - prevBday) / msPerDay));
+    const daysLeft = utcDays(refMid, nextBday);
+    const totalCycleDays = Math.max(1, utcDays(prevBday, nextBday));
+    const elapsedDays = Math.max(0, utcDays(prevBday, refMid));
     const progressPct = daysLeft === 0 ? 100 : Math.min(100, Math.round((elapsedDays / totalCycleDays) * 100));
 
     return { nextBday, daysLeft, progressPct };
@@ -137,6 +154,10 @@ window.AgeCalcEngine = (function () {
     formatISODate,
     parseLocalDate,
     calcCalendarDiff,
+    utcDays,
+    addMonths,
+    addToDate,
+    getGeneration,
     getWesternZodiac,
     getChineseZodiac,
     getBirthstone,

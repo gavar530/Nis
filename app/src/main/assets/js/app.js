@@ -1,320 +1,214 @@
-/**
- * Age Calculator — UI Controller
- */
-
+/** ChronoAge 2.0 — UI controller */
 (function () {
-  const engine = window.AgeCalcEngine;
-  const STORAGE_KEY_PROFILES = 'age_calculator_profiles_v1';
-  const STORAGE_KEY_THEME = 'age_calculator_theme_v1';
-
-  const splashEl = document.getElementById('splash-screen');
-  const skipSplashBtn = document.getElementById('skip-splash-btn');
-  const replaySplashBtn = document.getElementById('replay-splash-btn');
-  const themeToggleBtn = document.getElementById('theme-toggle-btn');
-  const sunIcon = document.getElementById('theme-icon-sun');
-  const moonIcon = document.getElementById('theme-icon-moon');
-  const copySummaryBtn = document.getElementById('copy-summary-btn');
-
-  const dobInput = document.getElementById('dob-input');
-  const targetInput = document.getElementById('target-input');
-  const resetTodayBtn = document.getElementById('reset-today-btn');
-  const errorBanner = document.getElementById('error-banner');
-  const errorText = document.getElementById('error-text');
-
-  const profileNameInput = document.getElementById('profile-name-input');
-  const saveProfileBtn = document.getElementById('save-profile-btn');
-  const savedProfilesList = document.getElementById('saved-profiles-list');
-
-  const cmpDate1 = document.getElementById('cmp-date-1');
-  const cmpDate2 = document.getElementById('cmp-date-2');
-
-  let splashTimer = null;
-  let liveInterval = null;
-  let lastComputed = null;
-
-  function showToast(msg) {
-    const toast = document.getElementById('toast');
-    toast.textContent = msg;
-    toast.classList.remove('hidden');
-    setTimeout(() => toast.classList.add('hidden'), 2200);
-  }
-
-  function hideSplash() {
-    splashEl.classList.add('splash-hidden');
-    if (splashTimer) clearTimeout(splashTimer);
-  }
-
-  function startSplash() {
-    if (splashTimer) clearTimeout(splashTimer);
-    splashEl.classList.remove('splash-hidden');
-    splashTimer = setTimeout(hideSplash, 2200);
-  }
-
-  skipSplashBtn.addEventListener('click', hideSplash);
-  replaySplashBtn.addEventListener('click', startSplash);
-
-  function applyTheme(isLight) {
-    document.body.classList.toggle('light-mode', isLight);
-    sunIcon.classList.toggle('hidden', isLight);
-    moonIcon.classList.toggle('hidden', !isLight);
-    try {
-      localStorage.setItem(STORAGE_KEY_THEME, isLight ? 'light' : 'dark');
-    } catch (_) {}
-  }
-
-  themeToggleBtn.addEventListener('click', () => {
-    applyTheme(!document.body.classList.contains('light-mode'));
-  });
-
-  try {
-    if (localStorage.getItem(STORAGE_KEY_THEME) === 'light') {
-      applyTheme(true);
-    }
-  } catch (_) {}
-
-  // Tabs
-  const tabButtons = document.querySelectorAll('.tab-btn');
-  const tabSections = {
-    calculator: document.getElementById('tab-calculator'),
-    compare: document.getElementById('tab-compare'),
-    insights: document.getElementById('tab-insights')
+  const E = window.AgeCalcEngine;
+  const $ = (id) => document.getElementById(id);
+  const B = window.AndroidBridge || null;
+  const K = { set: 'chronoage_settings_v2', prof: 'age_calculator_profiles_v1', dob: 'chronoage_dob_v2', ev: 'chronoage_event_v2' };
+  const DEF = { theme: 'auto', accent: 'violet', splash: true, haptic: true, ticker: true, life: 80 };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+    clear() { try { Object.values(K).forEach((k) => localStorage.removeItem(k)); } catch (_) {} }
   };
+  let S = Object.assign({}, DEF, store.get(K.set, {}));
+  let last = null, tickBase = 0, toastT = null, splashT = null, op = 1, wipeArm = false;
+  const fmt = (n) => Number(n).toLocaleString('en-US');
+  const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+  const dFmt = (d, o) => d.toLocaleDateString('en-US', o || { day: 'numeric', month: 'short', year: 'numeric' });
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const todayISO = () => E.formatISODate(new Date());
 
-  tabButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-tab');
-      tabButtons.forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      Object.keys(tabSections).forEach((key) => {
-        tabSections[key].classList.toggle('hidden', key !== target);
-      });
-    });
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+  function haptic() { if (S.haptic && B && B.haptic) { try { B.haptic(); } catch (_) {} } }
+  function saveS() { store.set(K.set, S); }
+
+  /* ---------- Theme & settings ---------- */
+  const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    const dark = S.theme === 'auto' ? (mq ? mq.matches : true) : S.theme === 'dark';
+    const r = document.documentElement;
+    r.dataset.theme = dark ? 'dark' : 'light'; r.dataset.accent = S.accent;
+    document.querySelector('meta[name=theme-color]').content = dark ? '#070a14' : '#eef1ff';
+    if (B && B.setTheme) { try { B.setTheme(!dark); } catch (_) {} }
+    document.querySelectorAll('#themeseg button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.theme));
+    document.querySelectorAll('#accents button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.accent));
+  }
+  if (mq && mq.addEventListener) mq.addEventListener('change', () => S.theme === 'auto' && applyTheme());
+  $('themeseg').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { S.theme = v; saveS(); applyTheme(); haptic(); } });
+  $('accents').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { S.accent = v; saveS(); applyTheme(); haptic(); } });
+  $('theme-quick').addEventListener('click', () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; saveS(); applyTheme(); haptic(); });
+  [['s-splash', 'splash'], ['s-haptic', 'haptic'], ['s-ticker', 'ticker']].forEach(([id, key]) => {
+    $(id).checked = !!S[key];
+    $(id).addEventListener('change', () => { S[key] = $(id).checked; saveS(); haptic(); if (key === 'ticker') tick(); });
   });
+  $('s-life').value = S.life;
+  $('s-life').addEventListener('change', () => { S.life = Math.min(120, Math.max(40, parseInt($('s-life').value, 10) || 80)); $('s-life').value = S.life; saveS(); render(); });
+  $('wipe').addEventListener('click', () => {
+    if (!wipeArm) { wipeArm = true; $('wipe').textContent = 'Tap again to confirm'; setTimeout(() => { wipeArm = false; $('wipe').textContent = 'Clear all data'; }, 3000); return; }
+    store.clear(); S = Object.assign({}, DEF); wipeArm = false; location.reload();
+  });
+  if (B && B.version) { try { $('ver').textContent = B.version(); } catch (_) {} }
 
-  function renderPlanetsAndMilestones(dob, totalDays) {
-    const planets = engine.getPlanetaryAges(totalDays);
-    document.getElementById('planets-grid').innerHTML = planets.map((p) => `
-      <div class="glass-pill planet-card">
-        <div class="planet-top">
-          <span>${p.name}</span>
-          <span>${p.symbol}</span>
-        </div>
-        <div class="planet-val">${p.age}</div>
-        <div class="mini-label">${p.name} years</div>
-      </div>
-    `).join('');
+  /* ---------- Splash ---------- */
+  const splash = $('splash');
+  function hideSplash() { splash.classList.add('out'); clearTimeout(splashT); }
+  $('skip').addEventListener('click', hideSplash);
+  if (S.splash) splashT = setTimeout(hideSplash, 2200); else splash.classList.add('out');
 
-    const milestones = engine.getMilestones(dob, totalDays);
-    document.getElementById('milestones-list').innerHTML = milestones.map((ms) => {
-      const dateStr = ms.date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-      return `
-        <div class="glass-pill milestone-row">
-          <div>
-            <div class="milestone-title">${ms.label}</div>
-            <div class="mini-label">${dateStr}</div>
-          </div>
-          <span class="milestone-badge ${ms.achieved ? 'badge-done' : 'badge-upcoming'}">
-            ${ms.achieved ? 'Completed' : 'Upcoming'}
-          </span>
-        </div>
-      `;
-    }).join('');
+  /* ---------- Tabs ---------- */
+  let tab = 'home';
+  function go(name) {
+    tab = name;
+    ['home', 'compare', 'tools', 'insights', 'settings'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+    document.querySelectorAll('#bnav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+    window.scrollTo(0, 0);
   }
+  $('bnav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { go(b.dataset.tab); haptic(); } });
+  window.__onBack = () => { if (tab !== 'home') { go('home'); return true; } return false; };
 
-  function computeAll() {
-    const dob = engine.parseLocalDate(dobInput.value);
-    const target = engine.parseLocalDate(targetInput.value);
+  /* ---------- Age calculation ---------- */
+  const dob = $('dob'), target = $('target');
+  function showErr(msg) { $('err').textContent = msg; $('err').classList.toggle('hidden', !msg); }
 
-    if (!dob || !target) {
-      errorText.textContent = 'Please select both Date of Birth and Target Date.';
-      errorBanner.classList.remove('hidden');
-      return;
-    }
-    if (dob > target) {
-      errorText.textContent = 'Date of Birth cannot be later than the Target Date.';
-      errorBanner.classList.remove('hidden');
-      return;
-    }
-    errorBanner.classList.add('hidden');
-
-    const diff = engine.calcCalendarDiff(dob, target);
-    document.getElementById('age-years').textContent = diff.years;
-    document.getElementById('age-months').textContent = diff.months;
-    document.getElementById('age-days').textContent = diff.days;
-
-    const bornWeekday = dob.toLocaleDateString('en-US', { weekday: 'long' });
-    const bornFormatted = dob.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-    document.getElementById('born-day-label').textContent = `Born on ${bornWeekday}, ${bornFormatted}`;
-
-    const zodiac = engine.getWesternZodiac(dob.getMonth() + 1, dob.getDate());
-    const chinese = engine.getChineseZodiac(dob.getFullYear());
-    const stone = engine.getBirthstone(dob.getMonth() + 1);
-
-    document.getElementById('zodiac-text').textContent = zodiac;
-    document.getElementById('insight-zodiac').textContent = zodiac;
-    document.getElementById('insight-chinese').textContent = chinese;
-    document.getElementById('insight-stone').textContent = stone;
-    document.getElementById('insight-weekday').textContent = bornWeekday;
-
-    const totalDays = Math.floor((target - dob) / 86400000);
-    const totalWeeks = Math.floor(totalDays / 7);
-    const totalMonths = diff.years * 12 + diff.months;
-    const totalHours = totalDays * 24;
-
-    document.getElementById('total-months').textContent = totalMonths.toLocaleString();
-    document.getElementById('total-weeks').textContent = totalWeeks.toLocaleString();
-    document.getElementById('total-days').textContent = totalDays.toLocaleString();
-    document.getElementById('total-hours').textContent = totalHours.toLocaleString();
-
-    const bdayInfo = engine.getNextBirthday(dob, target);
-    document.getElementById('next-bday-days').textContent = bdayInfo.daysLeft;
-    const nextBdayStr = bdayInfo.nextBday.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
-    document.getElementById('next-bday-date').textContent = bdayInfo.daysLeft === 0 ? 'Happy Birthday Today!' : nextBdayStr;
-    document.getElementById('year-progress-pct').textContent = `${bdayInfo.progressPct}%`;
-    document.getElementById('year-progress-bar').style.width = `${bdayInfo.progressPct}%`;
-
-    renderPlanetsAndMilestones(dob, totalDays);
-
-    lastComputed = { diff, bornWeekday, zodiac, totalDays, nextBdayDays: bdayInfo.daysLeft };
+  function render() {
+    const d = E.parseLocalDate(dob.value), t = E.parseLocalDate(target.value);
+    const has = !!d && !!t;
+    $('empty').classList.toggle('hidden', has); $('results').classList.toggle('hidden', !has);
+    $('ins-empty').classList.toggle('hidden', has); $('ins-body').classList.toggle('hidden', !has);
+    last = null; $('zpill').textContent = '✨ —';
+    if (!has) { showErr(''); return; }
+    if (d > t) { showErr('Date of Birth, "Age as of" date se baad ki nahi ho sakti.'); $('results').classList.add('hidden'); $('ins-body').classList.add('hidden'); return; }
+    showErr('');
+    const diff = E.calcCalendarDiff(d, t), days = E.utcDays(d, t), weeks = Math.floor(days / 7);
+    const wk = d.toLocaleDateString('en-US', { weekday: 'long' });
+    const zod = E.getWesternZodiac(d.getMonth() + 1, d.getDate()), chi = E.getChineseZodiac(d.getFullYear());
+    $('y').textContent = diff.years; $('m').textContent = diff.months; $('d').textContent = diff.days; $('h').textContent = fmt(weeks);
+    $('born').textContent = 'Born on ' + wk + ', ' + dFmt(d); $('zpill').textContent = '✨ ' + zod;
+    $('tm').textContent = fmt(diff.years * 12 + diff.months); $('tw').textContent = fmt(weeks); $('td').textContent = fmt(days);
+    $('th').textContent = fmt(days * 24); $('tmin').textContent = fmt(days * 1440);
+    const nb = E.getNextBirthday(d, t);
+    $('bdays').textContent = nb.daysLeft; $('bdate').textContent = nb.daysLeft === 0 ? '🎉 Happy Birthday!' : dFmt(nb.nextBday, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    $('bpct').textContent = nb.progressPct + '%'; $('bbar').style.width = nb.progressPct + '%';
+    $('rbar').style.strokeDashoffset = 339.3 * (1 - nb.progressPct / 100);
+    $('iz').textContent = zod; $('ic').textContent = chi; $('is').textContent = E.getBirthstone(d.getMonth() + 1);
+    $('iw').textContent = wk; $('ig').textContent = E.getGeneration(d.getFullYear()); $('iy').textContent = d.getFullYear();
+    const yrs = days / 365.2425, lp = Math.min(100, Math.round((yrs / S.life) * 100));
+    $('lifepct').textContent = lp + '%'; $('lifebar').style.width = lp + '%'; $('lifelbl').textContent = 'of ' + S.life + ' years';
+    const f = [['❤️ Heartbeats', days * 1440 * 72], ['🌬️ Breaths taken', days * 1440 * 16], ['🌙 Full moons seen', days / 29.53],
+      ['🌍 Km travelled around Sun', yrs * 940e6], ['😴 Years spent sleeping', days / 3 / 365.2425]];
+    $('facts').innerHTML = f.map(([l, v]) => '<div><span>' + l + '</span><b>' + (v < 100 ? v.toFixed(1) : compact.format(Math.floor(v))) + '</b></div>').join('');
+    $('planets').innerHTML = E.getPlanetaryAges(days).map((p) => '<div><span>' + p.name + ' ' + p.symbol + '</span><b>' + p.age + '</b></div>').join('');
+    $('miles').innerHTML = E.getMilestones(d, days).map((m) => '<div><div><b>' + m.label + '</b><small>' + dFmt(m.date) + '</small></div><span class="badge ' + (m.achieved ? 'done' : 'soon') + '">' + (m.achieved ? 'Done' : 'Upcoming') + '</span></div>').join('');
+    tickBase = days * 86400; last = { diff, wk, zod, days, nb: nb.daysLeft };
+    tick();
   }
-
-  function updateLiveClock() {
-    const now = new Date();
-    document.getElementById('live-hours').textContent = String(now.getHours()).padStart(2, '0');
-    document.getElementById('live-minutes').textContent = String(now.getMinutes()).padStart(2, '0');
-    document.getElementById('live-seconds').textContent = String(now.getSeconds()).padStart(2, '0');
+  function tick() {
+    const live = target.value === todayISO(), box = $('secs').parentElement;
+    box.classList.toggle('hidden', !S.ticker || !last);
+    if (!last) return;
+    const n = new Date(), s = live ? n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds() : 0;
+    $('secs').textContent = fmt(tickBase + s);
   }
+  setInterval(tick, 1000);
 
-  function computeCompare() {
-    const d1 = engine.parseLocalDate(cmpDate1.value);
-    const d2 = engine.parseLocalDate(cmpDate2.value);
-    const mainEl = document.getElementById('cmp-result-main');
-    const subEl = document.getElementById('cmp-result-sub');
-    if (!d1 || !d2) {
-      mainEl.textContent = 'Select valid dates';
-      subEl.textContent = 'Choose both dates to calculate the exact gap';
-      return;
-    }
-    const earlier = d1 <= d2 ? d1 : d2;
-    const later = d1 <= d2 ? d2 : d1;
-    const diff = engine.calcCalendarDiff(earlier, later);
-    const daysTotal = Math.round((later - earlier) / 86400000);
-    mainEl.textContent = `${diff.years} Years, ${diff.months} Months, ${diff.days} Days`;
-    subEl.textContent = `Total difference: ${daysTotal.toLocaleString()} days (${Math.floor(daysTotal / 7).toLocaleString()} weeks)`;
-  }
+  function onDob() { store.set(K.dob, dob.value); render(); }
+  dob.addEventListener('input', onDob); target.addEventListener('input', render);
+  $('today-btn').addEventListener('click', () => { target.value = todayISO(); render(); haptic(); });
 
-  function loadProfiles() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_PROFILES);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function saveProfiles(list) {
-    try {
-      localStorage.setItem(STORAGE_KEY_PROFILES, JSON.stringify(list));
-    } catch (_) {}
-  }
-
+  /* ---------- Profiles ---------- */
+  const profs = () => { const p = store.get(K.prof, []); return Array.isArray(p) ? p : []; };
   function renderProfiles() {
-    const profiles = loadProfiles();
-    if (profiles.length === 0) {
-      savedProfilesList.innerHTML = '<span class="muted-text">No saved birthdays yet</span>';
-      return;
-    }
-    savedProfilesList.innerHTML = profiles.map((p, idx) => `
-      <div class="glass-pill profile-chip">
-        <button type="button" data-load-idx="${idx}">${p.name}</button>
-        <button type="button" data-del-idx="${idx}" class="del-chip" aria-label="Remove">&times;</button>
-      </div>
-    `).join('');
-
-    savedProfilesList.querySelectorAll('[data-load-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const item = loadProfiles()[Number(btn.getAttribute('data-load-idx'))];
-        if (item) {
-          dobInput.value = item.dob;
-          computeAll();
-          showToast(`Loaded ${item.name}`);
-        }
-      });
-    });
-
-    savedProfilesList.querySelectorAll('[data-del-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const list = loadProfiles();
-        list.splice(Number(btn.getAttribute('data-del-idx')), 1);
-        saveProfiles(list);
-        renderProfiles();
-      });
-    });
+    const l = profs();
+    $('profiles').innerHTML = l.length ? l.map((p, i) => '<div class="chip"><button type="button" data-l="' + i + '">' + esc(p.name) + '</button><button type="button" class="x" data-x="' + i + '" aria-label="Remove">&times;</button></div>').join('') : '<span class="muted">Koi saved birthday nahi</span>';
   }
-
-  saveProfileBtn.addEventListener('click', () => {
-    const name = profileNameInput.value.trim();
-    const dobVal = dobInput.value;
-    if (!name) return showToast('Enter a label first');
-    if (!engine.parseLocalDate(dobVal)) return showToast('Select a valid birth date');
-    const list = loadProfiles().filter((p) => p.name.toLowerCase() !== name.toLowerCase());
-    list.unshift({ name, dob: dobVal });
-    saveProfiles(list.slice(0, 6));
-    profileNameInput.value = '';
-    renderProfiles();
-    showToast(`Saved ${name}`);
+  $('profiles').addEventListener('click', (e) => {
+    const l = profs(), b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.l !== undefined && l[b.dataset.l]) { dob.value = l[b.dataset.l].dob; onDob(); toast('Loaded ' + l[b.dataset.l].name); haptic(); }
+    if (b.dataset.x !== undefined) { l.splice(Number(b.dataset.x), 1); store.set(K.prof, l); renderProfiles(); }
+  });
+  $('psave').addEventListener('click', () => {
+    const name = $('pname').value.trim();
+    if (!name) return toast('Pehle naam likhiye');
+    if (!E.parseLocalDate(dob.value)) return toast('Valid birth date chuniye');
+    const l = profs().filter((p) => p.name.toLowerCase() !== name.toLowerCase());
+    l.unshift({ name, dob: dob.value }); store.set(K.prof, l.slice(0, 10));
+    $('pname').value = ''; renderProfiles(); toast('Saved ' + name); haptic();
   });
 
-  function fallbackCopy(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      document.execCommand('copy');
-      showToast('Age summary copied!');
-    } catch (_) {
-      showToast('Could not copy');
-    }
-    document.body.removeChild(ta);
+  /* ---------- Share / copy ---------- */
+  function summary() {
+    if (!last) return '';
+    const { diff, wk, zod, days, nb } = last;
+    return '🎂 ChronoAge\nAge: ' + diff.years + 'y ' + diff.months + 'm ' + diff.days + 'd\nBorn on: ' + wk + ' • ' + zod + '\nDays lived: ' + fmt(days) + '\nNext birthday in: ' + nb + ' days';
   }
-
-  copySummaryBtn.addEventListener('click', () => {
-    if (!lastComputed) return showToast('Calculate an age first');
-    const { diff, bornWeekday, zodiac, totalDays, nextBdayDays } = lastComputed;
-    const text = `Age Calculator (ChronoAge)\nAge: ${diff.years} Years, ${diff.months} Months, ${diff.days} Days\nBorn on: ${bornWeekday} | Zodiac: ${zodiac}\nTotal Days Lived: ${totalDays.toLocaleString()}\nNext Birthday in: ${nextBdayDays} days`;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast('Age summary copied!')).catch(() => fallbackCopy(text));
-    } else {
-      fallbackCopy(text);
+  function copyText(text, ok) {
+    const done = () => toast(ok);
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done).catch(() => fb()); } else fb();
+    function fb() {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (_) { toast('Copy nahi ho paya'); }
+      document.body.removeChild(ta);
     }
+  }
+  function share(text) {
+    haptic();
+    if (!text) return toast('Pehle birth date chuniye');
+    if (B && B.share) { try { B.share(text); return; } catch (_) {} }
+    if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
+    copyText(text, 'Copied!');
+  }
+  $('share').addEventListener('click', () => share(summary()));
+  $('share-top').addEventListener('click', () => share(summary()));
+  $('copy').addEventListener('click', () => { haptic(); last ? copyText(summary(), 'Age summary copied!') : toast('Pehle birth date chuniye'); });
+  $('shareapp').addEventListener('click', () => share('🎂 ChronoAge — free, offline, ad-free Age Calculator. Exact age, birthday countdown, planets & more!'));
+
+  /* ---------- Compare ---------- */
+  function compare() {
+    const a = E.parseLocalDate($('c1').value), b = E.parseLocalDate($('c2').value);
+    if (!a || !b) { $('cmain').textContent = '—'; $('csub').textContent = 'Select two dates'; return; }
+    const lo = a <= b ? a : b, hi = a <= b ? b : a, df = E.calcCalendarDiff(lo, hi), n = E.utcDays(lo, hi);
+    $('cmain').textContent = df.years + 'y ' + df.months + 'm ' + df.days + 'd';
+    $('csub').textContent = fmt(n) + ' days • ' + fmt(Math.floor(n / 7)) + ' weeks';
+  }
+  $('c1').addEventListener('input', compare); $('c2').addEventListener('input', compare);
+  $('cswap').addEventListener('click', () => { const v = $('c1').value; $('c1').value = $('c2').value; $('c2').value = v; compare(); haptic(); });
+
+  /* ---------- Date add / subtract ---------- */
+  function dateCalc() {
+    const b = E.parseLocalDate($('tbase').value), n = Math.max(0, parseInt($('tamt').value, 10) || 0);
+    if (!b) { $('tres').textContent = '—'; $('tsub').textContent = ''; return; }
+    const r = E.addToDate(b, op * n, $('tunit').value), diff = E.utcDays(new Date(), r);
+    $('tres').textContent = dFmt(r, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    $('tsub').textContent = diff === 0 ? 'Aaj hi!' : diff > 0 ? fmt(diff) + ' days from today' : fmt(-diff) + ' days ago';
+  }
+  $('opseg').addEventListener('click', (e) => { const v = e.target.dataset.op; if (!v) return; op = Number(v); document.querySelectorAll('#opseg button').forEach((b) => b.classList.toggle('on', b === e.target)); dateCalc(); haptic(); });
+  ['tbase', 'tamt', 'tunit'].forEach((id) => $(id).addEventListener('input', dateCalc));
+
+  /* ---------- Event countdown ---------- */
+  function event() {
+    const ev = store.get(K.ev, null), d = ev && E.parseLocalDate(ev.date);
+    if (!d) { $('evtitle').textContent = 'Countdown'; $('evres').textContent = '—'; $('evsub').textContent = 'Set an event to start counting'; return; }
+    const n = E.utcDays(new Date(), d);
+    $('evtitle').textContent = ev.name || 'Event';
+    $('evres').textContent = n === 0 ? 'Aaj hai! 🎉' : n > 0 ? fmt(n) + ' days left' : fmt(-n) + ' days ago';
+    $('evsub').textContent = dFmt(d, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  $('evsave').addEventListener('click', () => {
+    if (!E.parseLocalDate($('evdate').value)) return toast('Event date chuniye');
+    store.set(K.ev, { name: $('evname').value.trim() || 'Event', date: $('evdate').value }); event(); toast('Event saved'); haptic();
   });
+  $('evclear').addEventListener('click', () => { try { localStorage.removeItem(K.ev); } catch (_) {} $('evname').value = ''; $('evdate').value = ''; event(); haptic(); });
 
-  resetTodayBtn.addEventListener('click', () => {
-    targetInput.value = engine.formatISODate(new Date());
-    computeAll();
-  });
-
-  dobInput.addEventListener('input', computeAll);
-  targetInput.addEventListener('input', computeAll);
-  cmpDate1.addEventListener('input', computeCompare);
-  cmpDate2.addEventListener('input', computeCompare);
-
-  // Initialize defaults
-  const today = new Date();
-  dobInput.value = '2000-01-01';
-  targetInput.value = engine.formatISODate(today);
-  cmpDate1.value = '1998-05-15';
-  cmpDate2.value = '2002-10-20';
-
-  computeAll();
-  computeCompare();
-  renderProfiles();
-  updateLiveClock();
-  if (liveInterval) clearInterval(liveInterval);
-  liveInterval = setInterval(updateLiveClock, 1000);
-  startSplash();
+  /* ---------- Init ---------- */
+  const hr = new Date().getHours();
+  $('greet').textContent = (hr < 5 ? 'Shubh raatri 🌙' : hr < 12 ? 'Suprabhat ☀️' : hr < 17 ? 'Namaste 👋' : hr < 21 ? 'Shubh sandhya 🌇' : 'Shubh raatri 🌙');
+  const td = todayISO();
+  dob.max = td; target.value = td; dob.value = store.get(K.dob, '') || '';
+  $('tbase').value = td; $('c1').value = ''; $('c2').value = td;
+  const sev = store.get(K.ev, null); if (sev) { $('evname').value = sev.name; $('evdate').value = sev.date; }
+  applyTheme(); renderProfiles(); render(); compare(); dateCalc(); event();
 })();
