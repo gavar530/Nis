@@ -2,16 +2,18 @@
 
 A fast, privacy-first, 100% offline **Age Calculator** Android application featuring a modern glassmorphism UI, animated **ChronoAge** launch screen, live precision clock, next birthday countdown, age comparison, planetary age, and life milestones.
 
-## What's new in 2.0
+## What's new in 2.1
 - Brand-new Aurora UI with floating bottom navigation, gradient buttons, progress ring and 5 accent colours
 - New logo + adaptive / themed / legacy launcher icons
 - New **Tools** tab (Date Add/Subtract, Event Countdown) and **Settings** tab (theme, accent, haptics, intro, life expectancy)
 - Native share sheet, haptics, status-bar theme sync and smart Back button
 - Bug fixes: negative-day edge cases (e.g. 31 Jan to 1 Mar), DST off-by-one in total days, XSS-safe profile names, missing icon on Android 7
 
+- **Smart reminders** (new): daily / weekly / monthly age updates, birthday alerts (yours + saved people) and event countdowns — see `Notifications.kt`
+
 ## Highlights
 - **Clean Glassmorphic UI**: Adaptive Dark & Light frosted glass themes with smooth transitions.
-- **100% Safe & Offline**: Requires **zero Android permissions** (no internet access, no tracking, no ads).
+- **100% Safe & Offline**: No internet permission, no tracking, no ads — the only permission is optional notifications.
 - **Exact Age & Live Clock**: Instant Years, Months, Days breakdown with a live ticking clock.
 - **Next Birthday & Year Progress**: Visual progress bar and countdown to your next birthday (handles leap years).
 - **Age Compare**: Compare the exact gap between any two dates.
@@ -33,6 +35,7 @@ age-calculator/
 │       │       ├── calculator.js     # Pure date & age calculation engine
 │       │       └── app.js            # UI state, themes & profiles controller
 │       ├── java/com/opensource/agecalculator/
+│       │   ├── Notifications.kt      # Reminder scheduler, messages & boot receiver
 │       │   └── MainActivity.kt       # Secure offline WebViewAssetLoader host
 │       └── res/                      # App icons, strings & Material theme
 ├── build.gradle.kts
