@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-accent="violet">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#070a14" />
+<title>ChronoAge — Age Calculator</title>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#6366f1"/><stop offset="1" stop-color="#d946ef"/></linearGradient>
+  <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--a2)"/><stop offset="1" stop-color="var(--a1)"/></linearGradient></defs>
+  <symbol id="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="url(#lg)"/><path d="M32 12a20 20 0 1 1-14.1 5.9" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><path d="M32 22v10l7 5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="32" r="2.8" fill="#fde68a"/><path d="M14 9l1.7 3.6L19.3 14l-3.6 1.7L14 19.3l-1.7-3.6L8.7 14l3.6-1.4z" fill="#fde68a"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-cmp" viewBox="0 0 24 24"><path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-cos" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 12c0-3 4-5 9-5s9 2 9 5-4 5-9 5-9-2-9-5z"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M19 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></symbol>
+</svg>
+
+<div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
+
+<div id="splash" role="dialog" aria-label="Launch screen">
+  <div class="sp-logo"><span class="sp-ring"></span><svg><use href="#logo"/></svg></div>
+  <h1 class="sp-name">ChronoAge</h1>
+  <p class="muted">Your life, measured precisely</p>
+  <div class="sp-bar"><i></i></div>
+  <button id="skip" class="btn btn-ghost" type="button">Tap to enter</button>
+</div>
+
+<div class="app">
+  <header class="top">
+    <div class="brand"><svg class="logo-sm"><use href="#logo"/></svg>
+      <div><h2>ChronoAge</h2><p class="muted" id="greet">Age Calculator</p></div></div>
+    <div class="top-act">
+      <button id="theme-quick" class="icon-btn" type="button" aria-label="Toggle theme"><svg class="ic"><use href="#i-moon"/></svg></button>
+      <button id="share-top" class="icon-btn" type="button" aria-label="Share"><svg class="ic"><use href="#i-share"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+  <!-- HOME -->
+  <section id="tab-home" class="panel">
+    <div class="card">
+      <div class="grid2">
+        <label class="fld"><span>Date of Birth</span><input id="dob" type="date" min="1900-01-01" /></label>
+        <label class="fld"><span class="row-between">Age as of <button id="today-btn" class="link" type="button">Today</button></span><input id="target" type="date" min="1900-01-01" /></label>
+      </div>
+      <div id="err" class="err hidden" role="alert"></div>
+      <div class="prof">
+        <div id="profiles" class="chips"></div>
+        <div class="prof-form"><input id="pname" type="text" maxlength="16" placeholder="Name (e.g. Maa)" /><button id="psave" class="btn btn-sm" type="button">Save</button></div>
+      </div>
+    </div>
+
+    <div id="empty" class="card empty"><div class="big-emoji">🎂</div><h3>Apni birth date chuniye</h3><p class="muted">Date of Birth select karte hi exact age, birthday countdown aur cosmic insights yahin dikh jayenge.</p></div>
+
+    <div id="results">
+      <div class="card hero">
+        <div class="hero-top"><span class="eyebrow">Exact Age</span><span id="zpill" class="pill">✨ —</span></div>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 130 130" class="ring"><circle class="rt" cx="65" cy="65" r="54"/><circle id="rbar" class="rb" cx="65" cy="65" r="54" stroke="url(#rg)"/></svg>
+          <div class="ring-in"><b id="y" class="big">0</b><span class="muted">years</span></div>
+        </div>
+        <p id="born" class="center muted">—</p>
+        <div class="grid3">
+          <div class="stat"><b id="m">0</b><span>Months</span></div>
+          <div class="stat"><b id="d">0</b><span>Days</span></div>
+          <div class="stat"><b id="h">0</b><span>Weeks</span></div>
+        </div>
+        <div class="ticker"><span class="dot"></span><span class="muted" id="tlabel">Seconds lived</span><b id="secs">0</b></div>
+        <div class="btn-row">
+          <button id="share" class="btn" type="button"><svg class="ic"><use href="#i-share"/></svg>Share</button>
+          <button id="copy" class="btn btn-ghost" type="button"><svg class="ic"><use href="#i-copy"/></svg>Copy</button>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card"><span class="eyebrow">Next Birthday 🎉</span>
+          <div class="bd"><b id="bdays">0</b><span class="muted">days left</span></div>
+          <p id="bdate" class="muted sm">—</p>
+          <div class="row-between sm"><span class="muted">Birthday cycle</span><b id="bpct">0%</b></div>
+          <div class="bar"><i id="bbar"></i></div>
+        </div>
+        <div class="card"><span class="eyebrow">Total Time Lived ⏱️</span>
+          <div class="mini-grid">
+            <div><span>Months</span><b id="tm">0</b></div><div><span>Weeks</span><b id="tw">0</b></div>
+            <div><span>Days</span><b id="td">0</b></div><div><span>Hours</span><b id="th">0</b></div>
+            <div class="span2"><span>Minutes</span><b id="tmin">0</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPARE -->
+  <section id="tab-compare" class="panel hidden">
+    <div class="card"><h3>Age Difference</h3>
+      <div class="grid2">
+        <label class="fld"><span>First date</span><input id="c1" type="date" /></label>
+        <label class="fld"><span>Second date</span><input id="c2" type="date" /></label>
+      </div>
+      <button id="cswap" class="btn btn-ghost btn-sm" type="button"><svg class="ic"><use href="#i-swap"/></svg>Swap</button>
+      <div class="result"><span class="eyebrow">Exact Difference</span><b id="cmain">—</b><span id="csub" class="muted sm">Select two dates</span></div>
+    </div>
+  </section>
+
+  <!-- TOOLS -->
+  <section id="tab-tools" class="panel hidden">
+    <div class="card"><h3>📅 Date Add / Subtract</h3>
+      <div class="seg" id="opseg"><button class="on" data-op="1" type="button">Add</button><button data-op="-1" type="button">Subtract</button></div>
+      <div class="grid3 gt">
+        <label class="fld"><span>Start</span><input id="tbase" type="date" /></label>
+        <label class="fld"><span>Amount</span><input id="tamt" type="number" min="0" max="100000" value="30" inputmode="numeric" /></label>
+        <label class="fld"><span>Unit</span><select id="tunit"><option value="days">Days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="years">Years</option></select></label>
+      </div>
+      <div class="result"><span class="eyebrow">Result</span><b id="tres">—</b><span id="tsub" class="muted sm"></span></div>
+    </div>
+    <div class="card"><h3>⏳ Event Countdown</h3>
+      <div class="grid2">
+        <label class="fld"><span>Event name</span><input id="evname" type="text" maxlength="20" placeholder="Exam, Trip, Eid…" /></label>
+        <label class="fld"><span>Event date</span><input id="evdate" type="date" /></label>
+      </div>
+      <div class="btn-row"><button id="evsave" class="btn btn-sm" type="button">Save event</button><button id="evclear" class="btn btn-ghost btn-sm" type="button">Clear</button></div>
+      <div class="result"><span class="eyebrow" id="evtitle">Countdown</span><b id="evres">—</b><span id="evsub" class="muted sm">Set an event to start counting</span></div>
+    </div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section id="tab-insights" class="panel hidden">
+    <div id="ins-empty" class="card empty"><div class="big-emoji">🪐</div><p class="muted">Pehle Home tab mein Date of Birth chuniye.</p></div>
+    <div id="ins-body">
+      <div class="card"><h3>Birth Insights</h3>
+        <div class="mini-grid g3">
+          <div><span>Zodiac</span><b id="iz">—</b></div><div><span>Chinese</span><b id="ic">—</b></div>
+          <div><span>Birthstone</span><b id="is">—</b></div><div><span>Weekday</span><b id="iw">—</b></div>
+          <div><span>Generation</span><b id="ig">—</b></div><div><span>Born in</span><b id="iy">—</b></div>
+        </div>
+      </div>
+      <div class="card"><h3>Life Progress</h3>
+        <div class="row-between sm"><span class="muted" id="lifelbl">of 80 years</span><b id="lifepct">0%</b></div><div class="bar"><i id="lifebar"></i></div>
+      </div>
+      <div class="card"><h3>Fun Facts</h3><div id="facts" class="facts"></div></div>
+      <div class="card"><h3>Age on Other Planets</h3><div id="planets" class="grid3 planets"></div></div>
+      <div class="card"><h3>Milestones</h3><div id="miles" class="miles"></div></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="panel hidden">
+    <div class="card"><h3>Appearance</h3>
+      <p class="lbl">Theme</p><div class="seg" id="themeseg"><button data-v="auto" type="button">Auto</button><button data-v="dark" type="button">Dark</button><button data-v="light" type="button">Light</button></div>
+      <p class="lbl">Accent colour</p>
+      <div class="swatches" id="accents">
+        <button data-v="violet" style="--s1:#8b5cf6;--s2:#22d3ee" aria-label="Violet"></button><button data-v="ocean" style="--s1:#0ea5e9;--s2:#34d399" aria-label="Ocean"></button>
+        <button data-v="sunset" style="--s1:#f97316;--s2:#ec4899" aria-label="Sunset"></button><button data-v="rose" style="--s1:#f43f5e;--s2:#a855f7" aria-label="Rose"></button>
+        <button data-v="forest" style="--s1:#10b981;--s2:#facc15" aria-label="Forest"></button>
+      </div>
+    </div>
+    <div class="card"><h3>Preferences</h3>
+      <label class="sw"><span>Intro animation<small>App open hone par splash dikhao</small></span><input id="s-splash" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Haptic feedback<small>Buttons par halka vibration</small></span><input id="s-haptic" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Live seconds counter<small>Home par ticking counter</small></span><input id="s-ticker" type="checkbox" /><i></i></label>
+      <label class="fld life"><span>Life expectancy (years)</span><input id="s-life" type="number" min="40" max="120" inputmode="numeric" /></label>
+    </div>
+    <div class="card"><h3>Data &amp; About</h3>
+      <div class="btn-row"><button id="shareapp" class="btn btn-sm" type="button"><svg class="ic"><use href="#i-share"/></svg>Share app</button><button id="wipe" class="btn btn-danger btn-sm" type="button">Clear all data</button></div>
+      <div class="about"><svg class="logo-sm"><use href="#logo"/></svg><div><b>ChronoAge <span id="ver">2.0.0</span></b><p class="muted sm">Open source • MIT License<br />100% offline — koi permission, ad ya tracking nahi.</p></div></div>
+    </div>
+  </section>
+  </main>
+
+  <nav class="bnav" id="bnav" role="tablist">
+    <button class="on" data-tab="home" type="button"><svg class="ic"><use href="#i-home"/></svg><span>Age</span></button>
+    <button data-tab="compare" type="button"><svg class="ic"><use href="#i-cmp"/></svg><span>Compare</span></button>
+    <button data-tab="tools" type="button"><svg class="ic"><use href="#i-tool"/></svg><span>Tools</span></button>
+    <button data-tab="insights" type="button"><svg class="ic"><use href="#i-cos"/></svg><span>Cosmic</span></button>
+    <button data-tab="settings" type="button"><svg class="ic"><use href="#i-set"/></svg><span>Settings</span></button>
+  </nav>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="js/calculator.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
