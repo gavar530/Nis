@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Age Calculator — ChronoAge</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+
+  <!-- Animated Launch Splash Screen -->
+  <div id="splash-screen" role="dialog" aria-label="Age Calculator Launch Screen">
+    <div class="splash-logo">
+      <div class="splash-logo-glow"></div>
+      <svg class="splash-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <circle cx="32" cy="32" r="24" stroke="url(#logoGrad)" stroke-width="4" />
+        <path d="M32 18V32L42 38" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="32" cy="32" r="3.5" fill="#34d399" />
+        <defs>
+          <linearGradient id="logoGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#38bdf8" />
+            <stop offset="1" stop-color="#c084fc" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <h1 class="splash-name">ChronoAge</h1>
+    <p class="splash-sub">Age Calculator &bull; Precision Time</p>
+    <div class="splash-bar-track">
+      <div class="splash-bar-fill"></div>
+    </div>
+    <button id="skip-splash-btn" type="button" class="splash-skip-btn">Tap to Enter</button>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="app-container">
+    <!-- Top Glass Navbar -->
+    <header class="glass-card top-navbar">
+      <div class="brand-group">
+        <div class="brand-badge">
+          <svg viewBox="0 0 32 32" fill="none" width="24" height="24" aria-hidden="true">
+            <circle cx="16" cy="16" r="12" stroke="#38bdf8" stroke-width="2.5" />
+            <path d="M16 9V16L21 19" stroke="#c084fc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h2 class="brand-title">Age Calculator</h2>
+            <span class="status-badge">Safe &amp; Fast</span>
+          </div>
+          <p class="brand-subtitle">ChronoAge Open Source</p>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <button id="replay-splash-btn" type="button" title="Replay Intro Animation" class="glass-pill icon-text-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" width="16" height="16"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
+          <span class="hide-xs">Intro</span>
+        </button>
+        <button id="theme-toggle-btn" type="button" title="Toggle Glass Theme" class="glass-pill icon-only-btn" aria-label="Toggle Theme">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="#fcd34d" stroke-width="2" width="17" height="17"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="theme-icon-moon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" width="17" height="17"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button id="copy-summary-btn" type="button" class="glass-pill icon-text-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" width="16" height="16"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span>Share</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-nav" role="tablist">
+      <button type="button" data-tab="calculator" class="tab-btn active glass-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/></svg>
+        <span>Age Live</span>
+      </button>
+      <button type="button" data-tab="compare" class="tab-btn glass-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+        <span>Compare</span>
+      </button>
+      <button type="button" data-tab="insights" class="tab-btn glass-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="4 4"/></svg>
+        <span>Cosmic</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: LIVE AGE CALCULATOR -->
+    <section id="tab-calculator" class="tab-panel">
+      <!-- Date Inputs Card -->
+      <div class="glass-card card-pad">
+        <div class="grid-2">
+          <div class="field-group">
+            <label for="dob-input" class="field-label">Date of Birth</label>
+            <input id="dob-input" type="date" class="glass-input" />
+          </div>
+          <div class="field-group">
+            <div class="label-row">
+              <label for="target-input" class="field-label">Calculate Age As Of</label>
+              <button id="reset-today-btn" type="button" class="link-btn">Set Today</button>
+            </div>
+            <input id="target-input" type="date" class="glass-input" />
+          </div>
+        </div>
+
+        <div id="error-banner" class="error-banner hidden" role="alert">
+          <span id="error-text">Please select a valid date of birth.</span>
+        </div>
+
+        <div class="profiles-bar">
+          <div id="saved-profiles-list" class="profiles-chips"></div>
+          <div class="profile-form">
+            <input id="profile-name-input" type="text" maxlength="20" placeholder="Save label (e.g. Alex)" class="glass-input input-sm" />
+            <button id="save-profile-btn" type="button" class="glass-pill save-btn">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Exact Age Hero Card -->
+      <div class="glass-card card-pad-lg">
+        <div class="hero-header">
+          <div>
+            <span class="eyebrow eyebrow-sky">Exact Age</span>
+            <p id="born-day-label" class="muted-text">Born on &mdash;</p>
+          </div>
+          <div id="zodiac-pill" class="glass-pill zodiac-badge">
+            <span>&#10024;</span>
+            <span id="zodiac-text">&mdash;</span>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="glass-pill stat-box">
+            <div id="age-years" class="stat-num text-sky">0</div>
+            <div class="stat-label">Years</div>
+          </div>
+          <div class="glass-pill stat-box">
+            <div id="age-months" class="stat-num text-purple">0</div>
+            <div class="stat-label">Months</div>
+          </div>
+          <div class="glass-pill stat-box">
+            <div id="age-days" class="stat-num text-emerald">0</div>
+            <div class="stat-label">Days</div>
+          </div>
+        </div>
+
+        <div class="live-clock-bar">
+          <div class="live-clock-label">
+            <span class="pulse-dot"></span>
+            <span>Live Precision Clock</span>
+          </div>
+          <div class="live-clock-time">
+            <span id="live-hours">00</span>h : <span id="live-minutes">00</span>m : <span id="live-seconds">00</span>s
+          </div>
+        </div>
+      </div>
+
+      <!-- Next Birthday & Life Stats -->
+      <div class="grid-2">
+        <div class="glass-card card-pad flex-col-between">
+          <div>
+            <div class="card-top-row">
+              <span class="eyebrow eyebrow-purple">Next Birthday</span>
+              <span class="card-emoji">&#127874;</span>
+            </div>
+            <div class="bday-count-row">
+              <span id="next-bday-days" class="bday-num">0</span>
+              <span class="muted-text">days left</span>
+            </div>
+            <p id="next-bday-date" class="muted-text">&mdash;</p>
+          </div>
+
+          <div class="progress-block">
+            <div class="label-row">
+              <span class="muted-text">Year Progress</span>
+              <span id="year-progress-pct" class="text-sky bold-xs">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="year-progress-bar" class="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card card-pad">
+          <div class="card-top-row">
+            <span class="eyebrow eyebrow-emerald">Total Time Lived</span>
+            <span class="card-emoji">&#9201;&#65039;</span>
+          </div>
+          <div class="grid-2-tight">
+            <div class="glass-pill mini-stat">
+              <div class="mini-label">Total Months</div>
+              <div id="total-months" class="mini-val">0</div>
+            </div>
+            <div class="glass-pill mini-stat">
+              <div class="mini-label">Total Weeks</div>
+              <div id="total-weeks" class="mini-val">0</div>
+            </div>
+            <div class="glass-pill mini-stat">
+              <div class="mini-label">Total Days</div>
+              <div id="total-days" class="mini-val">0</div>
+            </div>
+            <div class="glass-pill mini-stat">
+              <div class="mini-label">Total Hours</div>
+              <div id="total-hours" class="mini-val">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COMPARE TWO DATES -->
+    <section id="tab-compare" class="tab-panel hidden">
+      <div class="glass-card card-pad">
+        <h3 class="section-title">Age Difference Calculator</h3>
+        <div class="grid-2">
+          <div class="field-group">
+            <label for="cmp-date-1" class="field-label">Person 1 / First Date</label>
+            <input id="cmp-date-1" type="date" class="glass-input" />
+          </div>
+          <div class="field-group">
+            <label for="cmp-date-2" class="field-label">Person 2 / Second Date</label>
+            <input id="cmp-date-2" type="date" class="glass-input" />
+          </div>
+        </div>
+
+        <div class="glass-pill compare-result-box">
+          <div class="eyebrow eyebrow-sky">Exact Difference</div>
+          <div id="cmp-result-main" class="compare-main">0 Years, 0 Months, 0 Days</div>
+          <div id="cmp-result-sub" class="muted-text">Select two dates to compare</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: COSMIC & MILESTONES -->
+    <section id="tab-insights" class="tab-panel hidden">
+      <div class="glass-card card-pad">
+        <h3 class="section-title">Personal Birth Insights</h3>
+        <div class="grid-4">
+          <div class="glass-pill insight-box">
+            <div class="mini-label">Western Zodiac</div>
+            <div id="insight-zodiac" class="insight-val">&mdash;</div>
+          </div>
+          <div class="glass-pill insight-box">
+            <div class="mini-label">Chinese Zodiac</div>
+            <div id="insight-chinese" class="insight-val">&mdash;</div>
+          </div>
+          <div class="glass-pill insight-box">
+            <div class="mini-label">Birthstone</div>
+            <div id="insight-stone" class="insight-val">&mdash;</div>
+          </div>
+          <div class="glass-pill insight-box">
+            <div class="mini-label">Birth Weekday</div>
+            <div id="insight-weekday" class="insight-val">&mdash;</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card card-pad">
+        <h3 class="section-title">Your Age Across the Solar System</h3>
+        <p class="muted-text mb-14">Calculated using each planet's orbital period around the Sun</p>
+        <div id="planets-grid" class="grid-3-planets"></div>
+      </div>
+
+      <div class="glass-card card-pad">
+        <h3 class="section-title">Life Milestones</h3>
+        <p class="muted-text mb-14">Special numerical milestones based on your birth date</p>
+        <div id="milestones-list" class="milestones-stack"></div>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      Age Calculator &bull; Open Source &bull; 100% Private &amp; Offline
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">Copied!</div>
+
+  <script src="js/calculator.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
