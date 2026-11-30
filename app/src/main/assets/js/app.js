@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const B = window.AndroidBridge || null;
   const K = { set: 'chronoage_settings_v2', prof: 'age_calculator_profiles_v1', dob: 'chronoage_dob_v2', ev: 'chronoage_event_v2' };
-  const DEF = { theme: 'auto', accent: 'violet', splash: true, haptic: true, ticker: true, life: 80,
+  const DEF = { theme: 'auto', accent: 'violet', splash: true, haptic: true, ticker: true, life: 80, lang: ((navigator.language || '').toLowerCase().indexOf('hi') === 0 ? 'hi' : 'en'),
     n: { daily: false, weekly: false, monthly: false, bday: false, event: false, time: '09:00', wday: 2, mday: 1 } };
   let pushT = null;
   const store = {
@@ -18,9 +18,11 @@
   let S = Object.assign({}, DEF, store.get(K.set, {}));
   S.n = Object.assign({}, DEF.n, S.n);
   let last = null, tickBase = 0, toastT = null, splashT = null, op = 1, wipeArm = false;
+  const t = (...a) => window.I18N.t(...a);
+  const loc = () => (window.I18N.lang === 'hi' ? 'hi-IN' : 'en-US');
   const fmt = (n) => Number(n).toLocaleString('en-US');
   const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-  const dFmt = (d, o) => d.toLocaleDateString('en-US', o || { day: 'numeric', month: 'short', year: 'numeric' });
+  const dFmt = (d, o) => d.toLocaleDateString(loc(), o || { day: 'numeric', month: 'short', year: 'numeric' });
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const todayISO = () => E.formatISODate(new Date());
 
@@ -53,7 +55,7 @@
   $('s-life').value = S.life;
   $('s-life').addEventListener('change', () => { S.life = Math.min(120, Math.max(40, parseInt($('s-life').value, 10) || 80)); $('s-life').value = S.life; saveS(); render(); });
   $('wipe').addEventListener('click', () => {
-    if (!wipeArm) { wipeArm = true; $('wipe').textContent = 'Tap again to confirm'; setTimeout(() => { wipeArm = false; $('wipe').textContent = 'Clear all data'; }, 3000); return; }
+    if (!wipeArm) { wipeArm = true; $('wipe').textContent = t('Tap again to confirm'); setTimeout(() => { wipeArm = false; $('wipe').textContent = t('Clear all data'); }, 3000); return; }
     if (B && B.setReminders) { try { B.setReminders('{}'); } catch (_) {} }
     store.clear(); S = Object.assign({}, DEF); wipeArm = false; location.reload();
   });
@@ -62,8 +64,7 @@
   /* ---------- Splash ---------- */
   const splash = $('splash');
   function hideSplash() { splash.classList.add('out'); clearTimeout(splashT); }
-  $('skip').addEventListener('click', hideSplash);
-  if (S.splash) splashT = setTimeout(hideSplash, 2200); else splash.classList.add('out');
+  if (S.splash) splashT = setTimeout(hideSplash, 700); else splash.classList.add('out');
 
   /* ---------- Tabs ---------- */
   let tab = 'home';
@@ -80,35 +81,36 @@
   const dob = $('dob'), target = $('target');
   function showErr(msg) { $('err').textContent = msg; $('err').classList.toggle('hidden', !msg); }
 
-  function render() {
-    const d = E.parseLocalDate(dob.value), t = E.parseLocalDate(target.value);
-    const has = !!d && !!t;
+  function render() { render0(); if (window.CA && CA.after) CA.after(last); }
+  function render0() {
+    const d = E.parseLocalDate(dob.value), tg = E.parseLocalDate(target.value);
+    const has = !!d && !!tg;
     $('empty').classList.toggle('hidden', has); $('results').classList.toggle('hidden', !has);
     $('ins-empty').classList.toggle('hidden', has); $('ins-body').classList.toggle('hidden', !has);
     last = null; $('zpill').textContent = '✨ —';
     if (!has) { showErr(''); return; }
-    if (d > t) { showErr('Date of Birth, "Age as of" date se baad ki nahi ho sakti.'); $('results').classList.add('hidden'); $('ins-body').classList.add('hidden'); return; }
+    if (d > tg) { showErr(t('Date of birth cannot be after the "Age as of" date.')); $('results').classList.add('hidden'); $('ins-body').classList.add('hidden'); return; }
     showErr('');
-    const diff = E.calcCalendarDiff(d, t), days = E.utcDays(d, t), weeks = Math.floor(days / 7);
-    const wk = d.toLocaleDateString('en-US', { weekday: 'long' });
+    const diff = E.calcCalendarDiff(d, tg), days = E.utcDays(d, tg), weeks = Math.floor(days / 7);
+    const wk = d.toLocaleDateString(loc(), { weekday: 'long' });
     const zod = E.getWesternZodiac(d.getMonth() + 1, d.getDate()), chi = E.getChineseZodiac(d.getFullYear());
     $('y').textContent = diff.years; $('m').textContent = diff.months; $('d').textContent = diff.days; $('h').textContent = fmt(weeks);
-    $('born').textContent = 'Born on ' + wk + ', ' + dFmt(d); $('zpill').textContent = '✨ ' + zod;
+    $('born').textContent = t('Born on') + ' ' + wk + ', ' + dFmt(d); $('zpill').textContent = '✨ ' + t(zod);
     $('tm').textContent = fmt(diff.years * 12 + diff.months); $('tw').textContent = fmt(weeks); $('td').textContent = fmt(days);
     $('th').textContent = fmt(days * 24); $('tmin').textContent = fmt(days * 1440);
-    const nb = E.getNextBirthday(d, t);
-    $('bdays').textContent = nb.daysLeft; $('bdate').textContent = nb.daysLeft === 0 ? '🎉 Happy Birthday!' : dFmt(nb.nextBday, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    const nb = E.getNextBirthday(d, tg);
+    $('bdays').textContent = nb.daysLeft; $('bdate').textContent = nb.daysLeft === 0 ? t('🎉 Happy Birthday!') : dFmt(nb.nextBday, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
     $('bpct').textContent = nb.progressPct + '%'; $('bbar').style.width = nb.progressPct + '%';
     $('rbar').style.strokeDashoffset = 339.3 * (1 - nb.progressPct / 100);
-    $('iz').textContent = zod; $('ic').textContent = chi; $('is').textContent = E.getBirthstone(d.getMonth() + 1);
-    $('iw').textContent = wk; $('ig').textContent = E.getGeneration(d.getFullYear()); $('iy').textContent = d.getFullYear();
+    $('iz').textContent = t(zod); $('ic').textContent = t(chi); $('is').textContent = t(E.getBirthstone(d.getMonth() + 1));
+    $('iw').textContent = wk; $('ig').textContent = t(E.getGeneration(d.getFullYear())); $('iy').textContent = d.getFullYear();
     const yrs = days / 365.2425, lp = Math.min(100, Math.round((yrs / S.life) * 100));
-    $('lifepct').textContent = lp + '%'; $('lifebar').style.width = lp + '%'; $('lifelbl').textContent = 'of ' + S.life + ' years';
+    $('lifepct').textContent = lp + '%'; $('lifebar').style.width = lp + '%'; $('lifelbl').textContent = t('of {0} years', S.life);
     const f = [['❤️ Heartbeats', days * 1440 * 72], ['🌬️ Breaths taken', days * 1440 * 16], ['🌙 Full moons seen', days / 29.53],
       ['🌍 Km travelled around Sun', yrs * 940e6], ['😴 Years spent sleeping', days / 3 / 365.2425]];
-    $('facts').innerHTML = f.map(([l, v]) => '<div><span>' + l + '</span><b>' + (v < 100 ? v.toFixed(1) : compact.format(Math.floor(v))) + '</b></div>').join('');
-    $('planets').innerHTML = E.getPlanetaryAges(days).map((p) => '<div><span>' + p.name + ' ' + p.symbol + '</span><b>' + p.age + '</b></div>').join('');
-    $('miles').innerHTML = E.getMilestones(d, days).map((m) => '<div><div><b>' + m.label + '</b><small>' + dFmt(m.date) + '</small></div><span class="badge ' + (m.achieved ? 'done' : 'soon') + '">' + (m.achieved ? 'Done' : 'Upcoming') + '</span></div>').join('');
+    $('facts').innerHTML = f.map(([l, v]) => '<div><span>' + t(l) + '</span><b>' + (v < 100 ? v.toFixed(1) : compact.format(Math.floor(v))) + '</b></div>').join('');
+    $('planets').innerHTML = E.getPlanetaryAges(days).map((p) => '<div><span>' + t(p.name) + ' ' + p.symbol + '</span><b>' + p.age + '</b></div>').join('');
+    $('miles').innerHTML = E.getMilestones(d, days).map((m) => '<div><div><b>' + t(m.label) + '</b><small>' + dFmt(m.date) + '</small></div><span class="badge ' + (m.achieved ? 'done' : 'soon') + '">' + t(m.achieved ? 'Done' : 'Upcoming') + '</span></div>').join('');
     tickBase = days * 86400; last = { diff, wk, zod, days, nb: nb.daysLeft };
     tick();
   }
@@ -129,27 +131,28 @@
   const profs = () => { const p = store.get(K.prof, []); return Array.isArray(p) ? p : []; };
   function renderProfiles() {
     const l = profs();
-    $('profiles').innerHTML = l.length ? l.map((p, i) => '<div class="chip"><button type="button" data-l="' + i + '">' + esc(p.name) + '</button><button type="button" class="x" data-x="' + i + '" aria-label="Remove">&times;</button></div>').join('') : '<span class="muted">Koi saved birthday nahi</span>';
+    $('profiles').innerHTML = l.length ? l.map((p, i) => '<div class="chip"><button type="button" data-l="' + i + '">' + esc(p.name) + '</button><button type="button" class="x" data-x="' + i + '" aria-label="Remove">&times;</button></div>').join('') : '<span class="muted">' + t('No saved birthdays') + '</span>';
+    if (window.CA && CA.after) CA.after(last);
   }
   $('profiles').addEventListener('click', (e) => {
     const l = profs(), b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.l !== undefined && l[b.dataset.l]) { dob.value = l[b.dataset.l].dob; onDob(); toast('Loaded ' + l[b.dataset.l].name); haptic(); }
+    if (b.dataset.l !== undefined && l[b.dataset.l]) { dob.value = l[b.dataset.l].dob; onDob(); toast(t('Loaded {0}', l[b.dataset.l].name)); haptic(); }
     if (b.dataset.x !== undefined) { l.splice(Number(b.dataset.x), 1); store.set(K.prof, l); renderProfiles(); }
   });
   $('psave').addEventListener('click', () => {
     const name = $('pname').value.trim();
-    if (!name) return toast('Pehle naam likhiye');
-    if (!E.parseLocalDate(dob.value)) return toast('Valid birth date chuniye');
+    if (!name) return toast(t('Enter a name first'));
+    if (!E.parseLocalDate(dob.value)) return toast(t('Choose a valid date of birth'));
     const l = profs().filter((p) => p.name.toLowerCase() !== name.toLowerCase());
     l.unshift({ name, dob: dob.value }); store.set(K.prof, l.slice(0, 10));
-    $('pname').value = ''; renderProfiles(); toast('Saved ' + name); haptic();
+    $('pname').value = ''; renderProfiles(); toast(t('Saved {0}', name)); haptic();
   });
 
   /* ---------- Share / copy ---------- */
   function summary() {
     if (!last) return '';
     const { diff, wk, zod, days, nb } = last;
-    return '🎂 ChronoAge\nAge: ' + diff.years + 'y ' + diff.months + 'm ' + diff.days + 'd\nBorn on: ' + wk + ' • ' + zod + '\nDays lived: ' + fmt(days) + '\nNext birthday in: ' + nb + ' days';
+    return '🎂 ChronoAge\n' + t('Age') + ': ' + diff.years + t('y') + ' ' + diff.months + t('m') + ' ' + diff.days + t('d') + '\n' + t('Born on') + ': ' + wk + ' • ' + t(zod) + '\n' + t('Days lived') + ': ' + fmt(days) + '\n' + t('Next birthday in') + ': ' + nb + ' ' + t('days');
   }
   function copyText(text, ok) {
     const done = () => toast(ok);
@@ -157,29 +160,29 @@
     function fb() {
       const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
       document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (_) { toast('Copy nahi ho paya'); }
+      try { document.execCommand('copy'); done(); } catch (_) { toast(t('Could not copy')); }
       document.body.removeChild(ta);
     }
   }
   function share(text) {
     haptic();
-    if (!text) return toast('Pehle birth date chuniye');
+    if (!text) return toast(t('Choose your date of birth first'));
     if (B && B.share) { try { B.share(text); return; } catch (_) {} }
     if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
-    copyText(text, 'Copied!');
+    copyText(text, t('Copied!'));
   }
   $('share').addEventListener('click', () => share(summary()));
   $('share-top').addEventListener('click', () => share(summary()));
-  $('copy').addEventListener('click', () => { haptic(); last ? copyText(summary(), 'Age summary copied!') : toast('Pehle birth date chuniye'); });
-  $('shareapp').addEventListener('click', () => share('🎂 ChronoAge — free, offline, ad-free Age Calculator. Exact age, birthday countdown, planets & more!'));
+  $('copy').addEventListener('click', () => { haptic(); last ? copyText(summary(), t('Age summary copied!')) : toast(t('Choose your date of birth first')); });
+  $('shareapp').addEventListener('click', () => share(t('🎂 ChronoAge — free, offline, ad-free Age Calculator. Exact age, birthday countdown, planets & more!')));
 
   /* ---------- Compare ---------- */
   function compare() {
     const a = E.parseLocalDate($('c1').value), b = E.parseLocalDate($('c2').value);
-    if (!a || !b) { $('cmain').textContent = '—'; $('csub').textContent = 'Select two dates'; return; }
+    if (!a || !b) { $('cmain').textContent = '—'; $('csub').textContent = t('Select two dates'); return; }
     const lo = a <= b ? a : b, hi = a <= b ? b : a, df = E.calcCalendarDiff(lo, hi), n = E.utcDays(lo, hi);
     $('cmain').textContent = df.years + 'y ' + df.months + 'm ' + df.days + 'd';
-    $('csub').textContent = fmt(n) + ' days • ' + fmt(Math.floor(n / 7)) + ' weeks';
+    $('csub').textContent = fmt(n) + ' ' + t('days') + ' • ' + fmt(Math.floor(n / 7)) + ' ' + t('weeks');
   }
   $('c1').addEventListener('input', compare); $('c2').addEventListener('input', compare);
   $('cswap').addEventListener('click', () => { const v = $('c1').value; $('c1').value = $('c2').value; $('c2').value = v; compare(); haptic(); });
@@ -190,7 +193,7 @@
     if (!b) { $('tres').textContent = '—'; $('tsub').textContent = ''; return; }
     const r = E.addToDate(b, op * n, $('tunit').value), diff = E.utcDays(new Date(), r);
     $('tres').textContent = dFmt(r, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
-    $('tsub').textContent = diff === 0 ? 'Aaj hi!' : diff > 0 ? fmt(diff) + ' days from today' : fmt(-diff) + ' days ago';
+    $('tsub').textContent = diff === 0 ? t('Today!') : diff > 0 ? fmt(diff) + ' ' + t('days from today') : fmt(-diff) + ' ' + t('days ago');
   }
   $('opseg').addEventListener('click', (e) => { const v = e.target.dataset.op; if (!v) return; op = Number(v); document.querySelectorAll('#opseg button').forEach((b) => b.classList.toggle('on', b === e.target)); dateCalc(); haptic(); });
   ['tbase', 'tamt', 'tunit'].forEach((id) => $(id).addEventListener('input', dateCalc));
@@ -198,15 +201,15 @@
   /* ---------- Event countdown ---------- */
   function event() {
     const ev = store.get(K.ev, null), d = ev && E.parseLocalDate(ev.date);
-    if (!d) { $('evtitle').textContent = 'Countdown'; $('evres').textContent = '—'; $('evsub').textContent = 'Set an event to start counting'; return; }
+    if (!d) { $('evtitle').textContent = t('Countdown'); $('evres').textContent = '—'; $('evsub').textContent = t('Set an event to start counting'); return; }
     const n = E.utcDays(new Date(), d);
-    $('evtitle').textContent = ev.name || 'Event';
-    $('evres').textContent = n === 0 ? 'Aaj hai! 🎉' : n > 0 ? fmt(n) + ' days left' : fmt(-n) + ' days ago';
+    $('evtitle').textContent = ev.name || t('Event');
+    $('evres').textContent = n === 0 ? t('It is today! 🎉') : n > 0 ? fmt(n) + ' ' + t('days left') : fmt(-n) + ' ' + t('days ago');
     $('evsub').textContent = dFmt(d, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
   }
   $('evsave').addEventListener('click', () => {
-    if (!E.parseLocalDate($('evdate').value)) return toast('Event date chuniye');
-    store.set(K.ev, { name: $('evname').value.trim() || 'Event', date: $('evdate').value }); event(); toast('Event saved'); haptic();
+    if (!E.parseLocalDate($('evdate').value)) return toast(t('Choose an event date'));
+    store.set(K.ev, { name: $('evname').value.trim() || t('Event'), date: $('evdate').value }); event(); toast(t('Event saved')); haptic();
   });
   $('evclear').addEventListener('click', () => { store.set(K.ev, null); $('evname').value = ''; $('evdate').value = ''; event(); haptic(); });
 
@@ -223,13 +226,13 @@
   let permDenied = false;
   function nStatus() {
     const ok = !!(B && B.notifEnabled && B.notifEnabled());
-    $('nstatus').textContent = !B ? 'Notifications sirf Android app mein kaam karte hain.' : ok ? '✅ Notifications allowed hain.' : '⚠️ Notifications band hain — "Allow" dabaiye.';
+    $('nstatus').textContent = !B ? t('Notifications only work in the Android app.') : ok ? t('✅ Notifications are allowed.') : t('⚠️ Notifications are off — tap "Allow".');
     $('nperm').classList.toggle('hidden', !B || ok); $('ntest').classList.toggle('hidden', !B || !ok);
-    $('nperm').textContent = permDenied ? 'Open settings' : 'Allow notifications';
+    $('nperm').textContent = t(permDenied ? 'Open settings' : 'Allow notifications');
   }
-  window.__onNotifPerm = (ok) => { permDenied = !ok; nStatus(); toast(ok ? 'Notifications on 🔔' : 'Allow nahi hua — Open settings dabaiye'); if (ok) pushN(); };
+  window.__onNotifPerm = (ok) => { permDenied = !ok; nStatus(); toast(t(ok ? 'Notifications on 🔔' : 'Not allowed — tap Open settings')); if (ok) pushN(); };
   $('nperm').addEventListener('click', () => { if (!B) return; haptic(); permDenied && B.openNotifSettings ? B.openNotifSettings() : B.requestNotifPermission(); });
-  $('ntest').addEventListener('click', () => { haptic(); B && B.testNotification && B.testNotification(); toast('Test notification bheja'); });
+  $('ntest').addEventListener('click', () => { haptic(); B && B.testNotification && B.testNotification(); toast(t('Test notification sent')); });
   ['daily', 'weekly', 'monthly', 'bday', 'event'].forEach((k) => {
     $('n-' + k).checked = !!S.n[k];
     $('n-' + k).addEventListener('change', () => {
@@ -244,12 +247,29 @@
   $('n-mday').addEventListener('change', () => { S.n.mday = Number($('n-mday').value); saveS(); });
   document.addEventListener('visibilitychange', nStatus);
 
+  /* ---------- Language ---------- */
+  function setLang(l) {
+    S.lang = l; saveS(); window.I18N.lang = l; document.documentElement.lang = l;
+    window.I18N.apply();
+    $('lang-quick').firstChild.textContent = l === 'hi' ? 'EN' : 'हि';
+    document.querySelectorAll('#langseg button').forEach((b) => b.classList.toggle('on', b.dataset.v === l));
+    applyGreeting(); render(); renderProfiles(); nStatus(); event(); compare(); dateCalc();
+    if (window.CA && CA.relang) CA.relang();
+  }
+  $('lang-quick').addEventListener('click', () => { haptic(); setLang(S.lang === 'hi' ? 'en' : 'hi'); });
+  $('langseg').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { haptic(); setLang(v); } });
+
+  window.CA = { E, B, K, store, toast, haptic, t, loc, esc, profs, share, copy: copyText, dob: () => dob.value, last: () => last, lang: () => S.lang };
+
   /* ---------- Init ---------- */
-  const hr = new Date().getHours();
-  $('greet').textContent = (hr < 5 ? 'Shubh raatri 🌙' : hr < 12 ? 'Suprabhat ☀️' : hr < 17 ? 'Namaste 👋' : hr < 21 ? 'Shubh sandhya 🌇' : 'Shubh raatri 🌙');
+  function applyGreeting() {
+    const hr = new Date().getHours();
+    $('greet').textContent = hr < 5 ? t('Good night 🌙') : hr < 12 ? t('Good morning ☀️') : hr < 17 ? t('Good afternoon 👋') : hr < 21 ? t('Good evening 🌇') : t('Good night 🌙');
+  }
   const td = todayISO();
   dob.max = td; target.value = td; dob.value = store.get(K.dob, '') || '';
   $('tbase').value = td; $('c1').value = ''; $('c2').value = td;
   const sev = store.get(K.ev, null); if (sev) { $('evname').value = sev.name; $('evdate').value = sev.date; }
-  applyTheme(); renderProfiles(); nStatus(); pushN(); render(); compare(); dateCalc(); event();
+  applyGreeting(); applyTheme(); renderProfiles(); nStatus(); pushN(); render(); compare(); dateCalc(); event();
+  setLang(S.lang);
 })();
