@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ChronoAge</string>
+    <string name="widget_set">Set your birth date</string>
+    <string name="widget_next">Days to next birthday</string>
+    <string name="widget_sub">Age: %1$dy %2$dm %3$dd</string>
 </resources>
