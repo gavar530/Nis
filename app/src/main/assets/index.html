@@ -26,11 +26,9 @@
 <div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
 
 <div id="splash" role="dialog" aria-label="Launch screen">
-  <div class="sp-logo"><span class="sp-ring"></span><svg><use href="#logo"/></svg></div>
+  <div class="sp-logo"><svg><use href="#logo"/></svg></div>
   <h1 class="sp-name">ChronoAge</h1>
   <p class="muted">Your life, measured precisely</p>
-  <div class="sp-bar"><i></i></div>
-  <button id="skip" class="btn btn-ghost" type="button">Tap to enter</button>
 </div>
 
 <div class="app">
@@ -38,6 +36,7 @@
     <div class="brand"><svg class="logo-sm"><use href="#logo"/></svg>
       <div><h2>ChronoAge</h2><p class="muted" id="greet">Age Calculator</p></div></div>
     <div class="top-act">
+      <button id="lang-quick" class="icon-btn" type="button" aria-label="Language"><b>हि</b></button>
       <button id="theme-quick" class="icon-btn" type="button" aria-label="Toggle theme"><svg class="ic"><use href="#i-moon"/></svg></button>
       <button id="share-top" class="icon-btn" type="button" aria-label="Share"><svg class="ic"><use href="#i-share"/></svg></button>
     </div>
@@ -54,11 +53,11 @@
       <div id="err" class="err hidden" role="alert"></div>
       <div class="prof">
         <div id="profiles" class="chips"></div>
-        <div class="prof-form"><input id="pname" type="text" maxlength="16" placeholder="Name (e.g. Maa)" /><button id="psave" class="btn btn-sm" type="button">Save</button></div>
+        <div class="prof-form"><input id="pname" type="text" maxlength="16" placeholder="Name (e.g. Mom)" /><button id="psave" class="btn btn-sm" type="button">Save</button></div>
       </div>
     </div>
 
-    <div id="empty" class="card empty"><div class="big-emoji">🎂</div><h3>Apni birth date chuniye</h3><p class="muted">Date of Birth select karte hi exact age, birthday countdown aur cosmic insights yahin dikh jayenge.</p></div>
+    <div id="empty" class="card empty"><div class="big-emoji">🎂</div><h3>Choose your date of birth</h3><p class="muted">Pick your date of birth to see your exact age, birthday countdown and cosmic insights here.</p></div>
 
     <div id="results">
       <div class="card hero">
@@ -96,6 +95,7 @@
         </div>
       </div>
     </div>
+    <div class="card hidden" id="fam-card"><h3>🎂 Family Birthdays</h3><div id="fam" class="facts"></div></div>
   </section>
 
   <!-- COMPARE -->
@@ -129,11 +129,31 @@
       <div class="btn-row"><button id="evsave" class="btn btn-sm" type="button">Save event</button><button id="evclear" class="btn btn-ghost btn-sm" type="button">Clear</button></div>
       <div class="result"><span class="eyebrow" id="evtitle">Countdown</span><b id="evres">—</b><span id="evsub" class="muted sm">Set an event to start counting</span></div>
     </div>
+    <div class="card"><h3>💞 Days Together</h3>
+      <label class="fld"><span>Together since</span><input id="tg" type="date" /></label>
+      <div class="result"><b id="tgres">—</b><span id="tgsub" class="muted sm"></span></div></div>
+    <div class="card"><h3>💼 Working Days</h3>
+      <div class="grid3"><label class="fld"><span>From</span><input id="w1" type="date" /></label><label class="fld"><span>To</span><input id="w2" type="date" /></label><label class="fld"><span>Week</span><select id="wk"><option value="5">Mon–Fri</option><option value="6">Mon–Sat</option></select></label></div>
+      <div class="result"><b id="wres">—</b><span id="wsub" class="muted sm"></span></div></div>
+    <div class="card"><h3>📝 Eligibility Checker</h3>
+      <div class="grid3"><label class="fld"><span>Age on</span><input id="el" type="date" /></label><label class="fld"><span>Min age</span><input id="elmin" type="number" value="18" min="0" max="100" inputmode="numeric" /></label><label class="fld"><span>Max age</span><input id="elmax" type="number" value="30" min="0" max="120" inputmode="numeric" /></label></div>
+      <div class="result"><b id="elres">—</b><span id="elsub" class="muted sm"></span></div></div>
+    <div class="card"><h3>🏖️ Retirement &amp; Due Date</h3>
+      <div class="grid2"><label class="fld"><span>Retirement age</span><input id="ret" type="number" value="60" min="40" max="80" inputmode="numeric" /></label><label class="fld"><span>Last period date</span><input id="lmp" type="date" /></label></div>
+      <div class="result"><span class="eyebrow">Retirement</span><b id="retres">—</b><span id="retsub" class="muted sm"></span></div>
+      <div class="result"><span class="eyebrow">Due date</span><b id="lmpres">—</b><span id="lmpsub" class="muted sm"></span></div></div>
+    <div class="card"><h3>🌙 Hijri &amp; Saka Date</h3>
+      <label class="fld"><span>Date</span><input id="cv" type="date" /></label>
+      <div class="mini-grid"><div><span>Hijri</span><b id="cvh">—</b></div><div><span>Saka</span><b id="cvs">—</b></div><div class="span2"><span>Vikram Samvat</span><b id="cvv">—</b></div></div></div>
+    <div class="card"><h3>💌 Birthday Wish</h3>
+      <div class="prof-form"><input id="wn" type="text" maxlength="20" placeholder="Name" /><button id="wgen" class="btn btn-sm" type="button">Generate</button></div>
+      <div class="result"><b id="wish" class="wishtxt">—</b></div>
+      <div class="btn-row"><button id="wshare" class="btn btn-sm" type="button">Share</button><button id="wcopy" class="btn btn-ghost btn-sm" type="button">Copy</button></div></div>
   </section>
 
   <!-- INSIGHTS -->
   <section id="tab-insights" class="panel hidden">
-    <div id="ins-empty" class="card empty"><div class="big-emoji">🪐</div><p class="muted">Pehle Home tab mein Date of Birth chuniye.</p></div>
+    <div id="ins-empty" class="card empty"><div class="big-emoji">🪐</div><p class="muted">Pick your date of birth on the Age tab first.</p></div>
     <div id="ins-body">
       <div class="card"><h3>Birth Insights</h3>
         <div class="mini-grid g3">
@@ -145,6 +165,7 @@
       <div class="card"><h3>Life Progress</h3>
         <div class="row-between sm"><span class="muted" id="lifelbl">of 80 years</span><b id="lifepct">0%</b></div><div class="bar"><i id="lifebar"></i></div>
       </div>
+      <div class="card"><h3>🏅 Badges</h3><div id="badges" class="grid3 planets"></div></div>
       <div class="card"><h3>Fun Facts</h3><div id="facts" class="facts"></div></div>
       <div class="card"><h3>Age on Other Planets</h3><div id="planets" class="grid3 planets"></div></div>
       <div class="card"><h3>Milestones</h3><div id="miles" class="miles"></div></div>
@@ -153,6 +174,7 @@
 
   <!-- SETTINGS -->
   <section id="tab-settings" class="panel hidden">
+    <div class="card"><h3>Language / भाषा</h3><div class="seg" id="langseg"><button data-v="en" type="button">English</button><button data-v="hi" type="button">हिन्दी</button></div></div>
     <div class="card"><h3>Appearance</h3>
       <p class="lbl">Theme</p><div class="seg" id="themeseg"><button data-v="auto" type="button">Auto</button><button data-v="dark" type="button">Dark</button><button data-v="light" type="button">Light</button></div>
       <p class="lbl">Accent colour</p>
@@ -163,28 +185,34 @@
       </div>
     </div>
     <div class="card"><h3>Preferences</h3>
-      <label class="sw"><span>Intro animation<small>App open hone par splash dikhao</small></span><input id="s-splash" type="checkbox" /><i></i></label>
-      <label class="sw"><span>Haptic feedback<small>Buttons par halka vibration</small></span><input id="s-haptic" type="checkbox" /><i></i></label>
-      <label class="sw"><span>Live seconds counter<small>Home par ticking counter</small></span><input id="s-ticker" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Launch splash<small>Show a short logo splash when the app opens</small></span><input id="s-splash" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Haptic feedback<small>Light vibration on taps</small></span><input id="s-haptic" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Live seconds counter<small>Ticking counter on the Age tab</small></span><input id="s-ticker" type="checkbox" /><i></i></label>
       <label class="fld life"><span>Life expectancy (years)</span><input id="s-life" type="number" min="40" max="120" inputmode="numeric" /></label>
     </div>
     <div class="card"><h3>🔔 Notifications</h3>
       <p id="nstatus" class="muted sm">—</p>
       <div class="btn-row"><button id="nperm" class="btn btn-sm" type="button">Allow notifications</button><button id="ntest" class="btn btn-ghost btn-sm" type="button">Send test</button></div>
-      <label class="sw"><span>Daily update<small>Roz ek chhota age / fun-fact reminder</small></span><input id="n-daily" type="checkbox" /><i></i></label>
-      <label class="sw"><span>Weekly check-in<small>Har hafte ek age update</small></span><input id="n-weekly" type="checkbox" /><i></i></label>
-      <label class="sw"><span>Monthly update<small>Har mahine ek milestone note</small></span><input id="n-monthly" type="checkbox" /><i></i></label>
-      <label class="sw"><span>Birthday alerts<small>Aapka + saved logon ka: 1 din pehle aur birthday par</small></span><input id="n-bday" type="checkbox" /><i></i></label>
-      <label class="sw"><span>Event reminder<small>Tools mein save kiye event ka: 1 din pehle aur din par</small></span><input id="n-event" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Daily update<small>A short age or fun-fact reminder every day</small></span><input id="n-daily" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Weekly check-in<small>A weekly age check-in</small></span><input id="n-weekly" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Monthly update<small>A monthly milestone note</small></span><input id="n-monthly" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Birthday alerts<small>Yours and saved people's: 1 day before and on the day</small></span><input id="n-bday" type="checkbox" /><i></i></label>
+      <label class="sw"><span>Event reminder<small>Your saved event: 1 day before and on the day</small></span><input id="n-event" type="checkbox" /><i></i></label>
       <div class="grid3 gt">
         <label class="fld"><span>Time</span><input id="n-time" type="time" value="09:00" /></label>
         <label class="fld"><span>Weekly day</span><select id="n-wday"><option value="2">Mon</option><option value="3">Tue</option><option value="4">Wed</option><option value="5">Thu</option><option value="6">Fri</option><option value="7">Sat</option><option value="1">Sun</option></select></label>
         <label class="fld"><span>Monthly date</span><select id="n-mday"></select></label>
       </div>
     </div>
+    <div class="card"><h3>💾 Backup &amp; Restore</h3>
+      <p class="muted sm">Your data is saved automatically on this device. Make a backup to move it to a new phone.</p>
+      <div class="btn-row"><button id="bk-share" class="btn btn-sm" type="button">Share backup</button><button id="bk-copy" class="btn btn-ghost btn-sm" type="button">Copy backup</button></div>
+      <label class="fld gt"><span>Paste backup to restore</span><textarea id="bk" rows="3" placeholder="{ &quot;app&quot;: &quot;chronoage&quot; … }"></textarea></label>
+      <button id="bk-restore" class="btn btn-sm" type="button">Restore</button>
+    </div>
     <div class="card"><h3>Data &amp; About</h3>
       <div class="btn-row"><button id="shareapp" class="btn btn-sm" type="button"><svg class="ic"><use href="#i-share"/></svg>Share app</button><button id="wipe" class="btn btn-danger btn-sm" type="button">Clear all data</button></div>
-      <div class="about"><svg class="logo-sm"><use href="#logo"/></svg><div><b>ChronoAge <span id="ver">2.0.0</span></b><p class="muted sm">Open source • MIT License<br />100% offline — internet, ad ya tracking nahi. Sirf optional notification permission.</p></div></div>
+      <div class="about"><svg class="logo-sm"><use href="#logo"/></svg><div><b>ChronoAge <span id="ver">2.1.0</span></b><p class="muted sm">Open source • MIT License<br />No internet, ads or tracking. Only an optional notification permission.</p></div></div>
     </div>
   </section>
   </main>
@@ -199,6 +227,8 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="js/calculator.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/app.js"></script>
+<script src="js/features.js"></script>
 </body>
 </html>
