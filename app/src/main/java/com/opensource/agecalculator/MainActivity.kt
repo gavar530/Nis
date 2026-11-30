@@ -1,6 +1,9 @@
 package com.opensource.agecalculator
 
 import android.Manifest
+import android.provider.CalendarContract
+import java.util.GregorianCalendar
+import java.util.TimeZone
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.Build
@@ -77,6 +80,22 @@ class MainActivity : AppCompatActivity() {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
             }
             startActivity(i)
+        }
+
+        @JavascriptInterface
+        fun addToCalendar(title: String, iso: String) = runOnUiThread {
+            try {
+                val p = iso.split("-")
+                val day = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply { clear(); set(p[0].toInt(), p[1].toInt() - 1, p[2].toInt()) }
+                startActivity(
+                    Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+                        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, day.timeInMillis)
+                        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, day.timeInMillis)
+                        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+                        .putExtra(CalendarContract.Events.TITLE, title)
+                        .putExtra(CalendarContract.Events.RRULE, "FREQ=YEARLY")
+                )
+            } catch (e: Exception) { /* no calendar app or bad date */ }
         }
 
         @JavascriptInterface
