@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChronoAge</string>
+    <string name="widget_set">जन्मतिथि चुनें</string>
+    <string name="widget_next">अगले जन्मदिन में दिन</string>
+    <string name="widget_sub">उम्र: %1$d वर्ष %2$d माह %3$d दिन</string>
+</resources>
