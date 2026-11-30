@@ -23,7 +23,7 @@ import java.util.TimeZone
 private data class Job(val id: Int, val kind: String, val name: String, val date: String, val at: Long)
 
 object Notifier {
-    private const val PREFS = "chronoage_notify"
+    internal const val PREFS = "chronoage_notify"
     private const val CH_UPDATES = "updates"
     private const val CH_BDAY = "birthdays"
     private const val CH_EVENTS = "events"
@@ -63,6 +63,7 @@ object Notifier {
             } catch (e: Exception) { /* alarm limit reached or restricted — skip */ }
         }
         sp.edit().putStringSet("ids", ids).apply()
+        AgeWidget.refresh(ctx)
     }
 
     fun show(ctx: Context, kind: String, name: String, date: String) {
@@ -175,7 +176,7 @@ object Notifier {
     }
 
     // ---------- date helpers (Calendar only: works on API 24+) ----------
-    private fun parse(iso: String): Calendar? {
+    internal fun parse(iso: String): Calendar? {
         val p = iso.split("-")
         if (p.size != 3) return null
         val y = p[0].toIntOrNull() ?: return null
@@ -199,7 +200,7 @@ object Notifier {
 
     private fun daysBetween(a: Calendar, b: Calendar): Int = (utcDay(b) - utcDay(a)).toInt()
 
-    private fun ageOf(dob: Calendar, now: Calendar): Triple<Int, Int, Int> {
+    internal fun ageOf(dob: Calendar, now: Calendar): Triple<Int, Int, Int> {
         var months = (now.get(Calendar.YEAR) - dob.get(Calendar.YEAR)) * 12 + now.get(Calendar.MONTH) - dob.get(Calendar.MONTH)
         if (now.get(Calendar.DAY_OF_MONTH) < dob.get(Calendar.DAY_OF_MONTH)) months--
         months = maxOf(0, months)
@@ -208,7 +209,7 @@ object Notifier {
         return Triple(months / 12, months % 12, daysBetween(anchor, now))
     }
 
-    private fun nextBdayDays(dob: Calendar, now: Calendar): Int {
+    internal fun nextBdayDays(dob: Calendar, now: Calendar): Int {
         var b = birthdayIn(dob, now.get(Calendar.YEAR))
         if (daysBetween(now, b) < 0) b = birthdayIn(dob, now.get(Calendar.YEAR) + 1)
         return daysBetween(now, b)
