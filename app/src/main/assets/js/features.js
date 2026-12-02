@@ -13,21 +13,6 @@
   K.tog = 'chronoage_tog_v2';
   let fam = [];
 
-  /* Family birthdays */
-  function family() {
-    const n = today();
-    fam = CA.profs().map((p) => { const d = E.parseLocalDate(p.dob); return d && { p, d, nb: E.getNextBirthday(d, n) }; })
-      .filter(Boolean).sort((a, b) => a.nb.daysLeft - b.nb.daysLeft);
-    $('fam-card').classList.toggle('hidden', !fam.length);
-    $('fam').innerHTML = fam.map((x, i) => '<div><span>' + CA.esc(x.p.name) + ' <small class="muted">• ' + t('turns {0}', x.nb.nextBday.getFullYear() - x.d.getFullYear()) +
-      '</small></span><b>' + (x.nb.daysLeft === 0 ? '🎉' : x.nb.daysLeft + ' ' + t('days')) + '<button class="mini" type="button" data-i="' + i + '" aria-label="Calendar">📅</button></b></div>').join('');
-  }
-  $('fam').addEventListener('click', (e) => {
-    const b = e.target.closest('button'), x = b && fam[b.dataset.i]; if (!x) return;
-    CA.haptic();
-    if (B && B.addToCalendar) { try { B.addToCalendar(x.p.name + ' 🎂', iso(x.nb.nextBday)); } catch (_) {} } else CA.toast(t('Calendar works in the Android app'));
-  });
-
   /* Badges */
   function badges(last) {
     const days = last ? last.days : -1;
@@ -96,7 +81,7 @@
   /* Backup & restore (works offline, no storage permission needed) */
   function snapshot() {
     const data = {};
-    Object.values(K).forEach((k) => { const v = store.get(k, null); if (v !== null) data[k] = v; });
+    Object.values(K).filter((k) => k !== K.lock).forEach((k) => { const v = store.get(k, null); if (v !== null) data[k] = v; });
     return JSON.stringify({ app: 'chronoage', v: 2, saved: new Date().toISOString(), data });
   }
   $('bk-share').addEventListener('click', () => { CA.haptic(); CA.share(snapshot()); });
@@ -105,7 +90,7 @@
     try {
       const o = JSON.parse($('bk').value);
       if (o.app !== 'chronoage' || !o.data) throw 0;
-      Object.keys(o.data).forEach((k) => { if (Object.values(K).includes(k)) localStorage.setItem(k, JSON.stringify(o.data[k])); });
+      Object.keys(o.data).forEach((k) => { if (k !== K.lock && Object.values(K).includes(k)) localStorage.setItem(k, JSON.stringify(o.data[k])); });
       CA.toast(t('Restored! Reloading…')); setTimeout(() => location.reload(), 700);
     } catch (_) { CA.toast(t('Invalid backup')); }
   });
@@ -116,7 +101,7 @@
   const td = today(), nextJan = new Date(td.getFullYear() + 1, 0, 1);
   $('w1').value = iso(td); $('w2').value = iso(E.addToDate(td, 30, 'days')); $('el').value = iso(nextJan); $('cv').value = iso(td);
   $('tg').value = store.get(K.tog, '') || '';
-  CA.after = (last) => { family(); badges(last); elig(); life(); };
-  CA.relang = () => { family(); badges(CA.last()); together(); working(); elig(); life(); conv(); $('wish').textContent = '—'; };
+  CA.after = (last) => { badges(last); elig(); life(); };
+  CA.relang = () => { badges(CA.last()); together(); working(); elig(); life(); conv(); $('wish').textContent = '—'; };
   CA.relang();
 })();
