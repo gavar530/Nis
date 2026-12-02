@@ -20,6 +20,8 @@
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="i-ppl" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .7 3 2.5 3 5"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></symbol>
 </svg>
 
@@ -47,7 +49,7 @@
   <section id="tab-home" class="panel">
     <div class="card">
       <div class="grid2">
-        <label class="fld"><span>Date of Birth</span><input id="dob" type="date" min="1900-01-01" /></label>
+        <label class="fld"><span>Date of Birth</span><input id="dob" type="date" min="1900-01-01" data-def="2000-01-01" /></label>
         <label class="fld"><span class="row-between">Age as of <button id="today-btn" class="link" type="button">Today</button></span><input id="target" type="date" min="1900-01-01" /></label>
       </div>
       <div id="err" class="err hidden" role="alert"></div>
@@ -76,6 +78,7 @@
         <div class="btn-row">
           <button id="share" class="btn" type="button"><svg class="ic"><use href="#i-share"/></svg>Share</button>
           <button id="copy" class="btn btn-ghost" type="button"><svg class="ic"><use href="#i-copy"/></svg>Copy</button>
+          <button id="cardbtn" class="btn btn-ghost" type="button">🖼️ Card</button>
         </div>
       </div>
 
@@ -95,11 +98,22 @@
         </div>
       </div>
     </div>
-    <div class="card hidden" id="fam-card"><h3>🎂 Family Birthdays</h3><div id="fam" class="facts"></div></div>
   </section>
 
   <!-- COMPARE -->
-  <section id="tab-compare" class="panel hidden">
+  <section id="tab-people" class="panel hidden">
+    <div class="card"><h3 id="pp-title">➕ Add Birthday</h3>
+      <div class="grid2"><label class="fld"><span>Name</span><input id="pp-name" type="text" maxlength="20" placeholder="Name" /></label>
+      <label class="fld"><span>Birthday</span><input id="pp-dob" type="date" min="1900-01-01" data-def="2000-01-01" /></label></div>
+      <p class="lbl">Relation</p><div id="pp-rel" class="rels"></div>
+      <div class="btn-row"><button id="pp-save" class="btn" type="button">Save person</button><button id="pp-cancel" class="btn btn-ghost hidden" type="button">Cancel</button></div></div>
+    <div id="pp-today" class="card hidden today-card"></div>
+    <div id="pp-list" class="plist"></div>
+    <div id="pp-empty" class="card empty"><div class="big-emoji">🎁</div><p class="muted">No birthdays saved yet. Add family and friends so you never miss a birthday!</p></div>
+  </section>
+
+  <!-- TOOLS -->
+  <section id="tab-tools" class="panel hidden">
     <div class="card"><h3>Age Difference</h3>
       <div class="grid2">
         <label class="fld"><span>First date</span><input id="c1" type="date" /></label>
@@ -108,10 +122,7 @@
       <button id="cswap" class="btn btn-ghost btn-sm" type="button"><svg class="ic"><use href="#i-swap"/></svg>Swap</button>
       <div class="result"><span class="eyebrow">Exact Difference</span><b id="cmain">—</b><span id="csub" class="muted sm">Select two dates</span></div>
     </div>
-  </section>
-
-  <!-- TOOLS -->
-  <section id="tab-tools" class="panel hidden">
+  
     <div class="card"><h3>📅 Date Add / Subtract</h3>
       <div class="seg" id="opseg"><button class="on" data-op="1" type="button">Add</button><button data-op="-1" type="button">Subtract</button></div>
       <div class="grid3 gt">
@@ -204,6 +215,11 @@
         <label class="fld"><span>Monthly date</span><select id="n-mday"></select></label>
       </div>
     </div>
+    <div class="card"><h3>🔒 App Lock</h3>
+      <label class="sw"><span>PIN lock<small>Ask for a 4-digit PIN when the app opens</small></span><input id="s-lock" type="checkbox" /><i></i></label>
+      <label class="sw hidden" id="bio-row"><span>Fingerprint unlock<small>Use your fingerprint instead of typing the PIN</small></span><input id="s-bio" type="checkbox" /><i></i></label>
+      <button id="lk-change" class="btn btn-ghost btn-sm hidden" type="button">Change PIN</button>
+    </div>
     <div class="card"><h3>💾 Backup &amp; Restore</h3>
       <p class="muted sm">Your data is saved automatically on this device. Make a backup to move it to a new phone.</p>
       <div class="btn-row"><button id="bk-share" class="btn btn-sm" type="button">Share backup</button><button id="bk-copy" class="btn btn-ghost btn-sm" type="button">Copy backup</button></div>
@@ -212,14 +228,14 @@
     </div>
     <div class="card"><h3>Data &amp; About</h3>
       <div class="btn-row"><button id="shareapp" class="btn btn-sm" type="button"><svg class="ic"><use href="#i-share"/></svg>Share app</button><button id="wipe" class="btn btn-danger btn-sm" type="button">Clear all data</button></div>
-      <div class="about"><svg class="logo-sm"><use href="#logo"/></svg><div><b>ChronoAge <span id="ver">2.1.0</span></b><p class="muted sm">Open source • MIT License<br />No internet, ads or tracking. Only an optional notification permission.</p></div></div>
+      <div class="about"><svg class="logo-sm"><use href="#logo"/></svg><div><b>ChronoAge <span id="ver">2.2.0</span></b><p class="muted sm">Open source • MIT License<br />No internet, ads or tracking. Only an optional notification permission.</p></div></div>
     </div>
   </section>
   </main>
 
   <nav class="bnav" id="bnav" role="tablist">
     <button class="on" data-tab="home" type="button"><svg class="ic"><use href="#i-home"/></svg><span>Age</span></button>
-    <button data-tab="compare" type="button"><svg class="ic"><use href="#i-cmp"/></svg><span>Compare</span></button>
+    <button data-tab="people" type="button"><svg class="ic"><use href="#i-ppl"/></svg><span>People</span></button>
     <button data-tab="tools" type="button"><svg class="ic"><use href="#i-tool"/></svg><span>Tools</span></button>
     <button data-tab="insights" type="button"><svg class="ic"><use href="#i-cos"/></svg><span>Cosmic</span></button>
     <button data-tab="settings" type="button"><svg class="ic"><use href="#i-set"/></svg><span>Settings</span></button>
@@ -228,7 +244,10 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="js/calculator.js"></script>
 <script src="js/i18n.js"></script>
+<script src="js/picker.js"></script>
 <script src="js/app.js"></script>
 <script src="js/features.js"></script>
+<script src="js/lock.js"></script>
+<script src="js/extras.js"></script>
 </body>
 </html>
