@@ -74,6 +74,7 @@ object Notifier {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val content = open?.let { PendingIntent.getActivity(ctx, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+        val nid = (kind + name + date).hashCode()
         val n = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setColor(0xFF8B5CF6.toInt())
@@ -82,9 +83,35 @@ object Notifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(content)
             .setAutoCancel(true)
+            .also {
+                if (kind != "test") {
+                    it.addAction(0, ctx.getString(R.string.snooze_1h), snoozePi(ctx, kind, name, date, 60, nid))
+                    it.addAction(0, ctx.getString(R.string.snooze_day), snoozePi(ctx, kind, name, date, 1440, nid))
+                }
+            }
             .setPriority(if (channel == CH_UPDATES) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify((kind + name + date).hashCode(), n) } catch (e: SecurityException) { }
+        try { NotificationManagerCompat.from(ctx).notify(nid, n) } catch (e: SecurityException) { }
+    }
+
+    // ---------- snooze ----------
+    private fun snoozePi(ctx: Context, kind: String, name: String, date: String, mins: Int, nid: Int): PendingIntent {
+        val code = (kind + name + date + mins).hashCode()
+        val i = Intent(ctx, SnoozeReceiver::class.java).setAction("com.opensource.agecalculator.SNOOZE")
+            .setData(Uri.parse("chronoage://snooze-action/$code"))
+            .putExtra("kind", kind).putExtra("name", name).putExtra("date", date).putExtra("mins", mins).putExtra("nid", nid)
+        return PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Re-shows the same reminder after [mins] minutes. */
+    fun snooze(ctx: Context, kind: String, name: String, date: String, mins: Int) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val code = (kind + name + date + "snz").hashCode()
+        val i = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION)
+            .setData(Uri.parse("chronoage://snooze/$code"))
+            .putExtra("kind", kind).putExtra("name", name).putExtra("date", date)
+        val pi = PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + mins * 60_000L, pi) } catch (e: Exception) { }
     }
 
     // ---------- scheduling ----------
@@ -112,7 +139,7 @@ object Notifier {
             val people = ArrayList<Pair<String, String>>()
             if (parse(dob) != null) people.add("" to dob)
             val arr = cfg.optJSONArray("profiles")
-            if (arr != null) for (i in 0 until minOf(arr.length(), 10)) {
+            if (arr != null) for (i in 0 until minOf(arr.length(), 30)) {
                 val p = arr.optJSONObject(i) ?: continue
                 people.add(p.optString("name") to p.optString("dob"))
             }
@@ -271,5 +298,19 @@ class ReminderReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Notifier.scheduleAll(context)
+    }
+}
+
+/** Handles the "Snooze" buttons on a notification. */
+class SnoozeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        NotificationManagerCompat.from(context).cancel(intent.getIntExtra("nid", 0))
+        Notifier.snooze(
+            context,
+            intent.getStringExtra("kind") ?: return,
+            intent.getStringExtra("name") ?: "",
+            intent.getStringExtra("date") ?: "",
+            intent.getIntExtra("mins", 60)
+        )
     }
 }
