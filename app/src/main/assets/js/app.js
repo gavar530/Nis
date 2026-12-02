@@ -70,7 +70,7 @@
   let tab = 'home';
   function go(name) {
     tab = name;
-    ['home', 'compare', 'tools', 'insights', 'settings'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+    ['home', 'people', 'tools', 'insights', 'settings'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
     document.querySelectorAll('#bnav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
     window.scrollTo(0, 0);
   }
@@ -144,7 +144,7 @@
     if (!name) return toast(t('Enter a name first'));
     if (!E.parseLocalDate(dob.value)) return toast(t('Choose a valid date of birth'));
     const l = profs().filter((p) => p.name.toLowerCase() !== name.toLowerCase());
-    l.unshift({ name, dob: dob.value }); store.set(K.prof, l.slice(0, 10));
+    l.unshift({ name, dob: dob.value }); store.set(K.prof, l.slice(0, 30));
     $('pname').value = ''; renderProfiles(); toast(t('Saved {0}', name)); haptic();
   });
 
@@ -174,7 +174,7 @@
   $('share').addEventListener('click', () => share(summary()));
   $('share-top').addEventListener('click', () => share(summary()));
   $('copy').addEventListener('click', () => { haptic(); last ? copyText(summary(), t('Age summary copied!')) : toast(t('Choose your date of birth first')); });
-  $('shareapp').addEventListener('click', () => share(t('🎂 ChronoAge — free, offline, ad-free Age Calculator. Exact age, birthday countdown, planets & more!')));
+  $('shareapp').addEventListener('click', () => { haptic(); const m = t('🎂 ChronoAge — free, offline, ad-free Age Calculator. Exact age, birthday countdown, planets & more!'); if (B && B.shareApp) B.shareApp(m); else share(m); });
 
   /* ---------- Compare ---------- */
   function compare() {
@@ -250,7 +250,7 @@
   /* ---------- Language ---------- */
   function setLang(l) {
     S.lang = l; saveS(); window.I18N.lang = l; document.documentElement.lang = l;
-    window.I18N.apply();
+    window.I18N.apply(); document.dispatchEvent(new Event('langchange'));
     $('lang-quick').firstChild.textContent = l === 'hi' ? 'EN' : 'हि';
     document.querySelectorAll('#langseg button').forEach((b) => b.classList.toggle('on', b.dataset.v === l));
     applyGreeting(); render(); renderProfiles(); nStatus(); event(); compare(); dateCalc();
@@ -259,7 +259,7 @@
   $('lang-quick').addEventListener('click', () => { haptic(); setLang(S.lang === 'hi' ? 'en' : 'hi'); });
   $('langseg').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { haptic(); setLang(v); } });
 
-  window.CA = { E, B, K, store, toast, haptic, t, loc, esc, profs, share, copy: copyText, dob: () => dob.value, last: () => last, lang: () => S.lang };
+  window.CA = { E, B, K, store, toast, haptic, t, loc, esc, profs, renderProfiles, share, copy: copyText, dob: () => dob.value, last: () => last, lang: () => S.lang };
 
   /* ---------- Init ---------- */
   function applyGreeting() {
