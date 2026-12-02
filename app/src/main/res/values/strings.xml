@@ -4,4 +4,9 @@
     <string name="widget_set">Set your birth date</string>
     <string name="widget_next">Days to next birthday</string>
     <string name="widget_sub">Age: %1$dy %2$dm %3$dd</string>
+    <string name="snooze_1h">Snooze 1 hr</string>
+    <string name="snooze_day">Tomorrow</string>
+    <string name="use_pin">Use PIN</string>
+    <!-- TODO: put your real app link here (GitHub releases / Play Store). It is shared together with the APK. -->
+    <string name="app_link">https://github.com/YOUR-USERNAME/age-calculator-opensource/releases/latest</string>
 </resources>
