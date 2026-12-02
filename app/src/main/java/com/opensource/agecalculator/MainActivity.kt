@@ -1,6 +1,13 @@
 package com.opensource.agecalculator
 
 import android.Manifest
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
+import android.util.Base64
+import android.view.WindowManager
+import androidx.core.content.FileProvider
+import java.io.File
 import android.provider.CalendarContract
 import java.util.GregorianCalendar
 import java.util.TimeZone
@@ -80,6 +87,66 @@ class MainActivity : AppCompatActivity() {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
             }
             startActivity(i)
+        }
+
+        private fun shareDir() = File(cacheDir, "shared").apply { mkdirs() }
+        private fun uriFor(f: File) = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", f)
+        private fun chooser(i: Intent) = startActivity(Intent.createChooser(i, getString(R.string.app_name)))
+
+        /** Shares the generated PNG card (base64) through the Android share sheet. */
+        @JavascriptInterface
+        fun shareImage(b64: String, text: String) = runOnUiThread {
+            try {
+                val f = File(shareDir(), "chronoage_card.png")
+                f.writeBytes(Base64.decode(b64, Base64.DEFAULT))
+                chooser(
+                    Intent(Intent.ACTION_SEND).setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, uriFor(f)).putExtra(Intent.EXTRA_TEXT, text)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            } catch (e: Exception) { /* nothing to share */ }
+        }
+
+        /** Shares the installed APK file together with the app link. */
+        @JavascriptInterface
+        fun shareApp(text: String) = runOnUiThread {
+            val body = text + "\n\n" + getString(R.string.app_link)
+            try {
+                val f = File(shareDir(), "ChronoAge.apk")
+                File(applicationInfo.sourceDir).copyTo(f, overwrite = true)
+                chooser(
+                    Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
+                        .putExtra(Intent.EXTRA_STREAM, uriFor(f)).putExtra(Intent.EXTRA_TEXT, body)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            } catch (e: Exception) {
+                chooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body))
+            }
+        }
+
+        @JavascriptInterface
+        fun setSecure(on: Boolean) = runOnUiThread {
+            if (on) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+
+        @JavascriptInterface
+        fun biometricAvailable(): Boolean = Build.VERSION.SDK_INT >= 30 &&
+            getSystemService(BiometricManager::class.java)?.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+
+        @JavascriptInterface
+        fun biometricAuth() = runOnUiThread {
+            if (Build.VERSION.SDK_INT < 28) { js("window.__onBio && window.__onBio(false)"); return@runOnUiThread }
+            val prompt = BiometricPrompt.Builder(this@MainActivity)
+                .setTitle(getString(R.string.app_name))
+                .setNegativeButton(getString(R.string.use_pin), mainExecutor) { _, _ -> js("window.__onBio && window.__onBio(false)") }
+                .build()
+            prompt.authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { js("window.__onBio && window.__onBio(true)") }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { js("window.__onBio && window.__onBio(false)") }
+            })
         }
 
         @JavascriptInterface
