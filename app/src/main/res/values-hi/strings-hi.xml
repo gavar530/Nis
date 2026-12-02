@@ -4,4 +4,8 @@
     <string name="widget_set">जन्मतिथि चुनें</string>
     <string name="widget_next">अगले जन्मदिन में दिन</string>
     <string name="widget_sub">उम्र: %1$d वर्ष %2$d माह %3$d दिन</string>
+    <string name="snooze_1h">1 घंटा बाद</string>
+    <string name="snooze_day">कल याद दिलाएँ</string>
+    <string name="use_pin">PIN इस्तेमाल करें</string>
+    <string name="app_link">https://github.com/YOUR-USERNAME/age-calculator-opensource/releases/latest</string>
 </resources>
