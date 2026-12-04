@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
@@ -17,8 +16,9 @@ import java.util.GregorianCalendar
 import java.util.TimeZone
 
 /**
- * ChronoAge reminders: daily / weekly / monthly age updates, birthdays (yours + saved people)
- * and event countdowns. Works offline using AlarmManager; re-armed after reboot.
+ * ChronoAge reminders (all text comes from string resources, so it follows the phone language):
+ * daily / weekly (with a birthday digest) / monthly updates, birthdays and events with custom lead
+ * times (on the day, 1 day, 3 days, 1 week …) and Snooze buttons. Works offline via AlarmManager.
  */
 private data class Job(val id: Int, val kind: String, val name: String, val date: String, val at: Long)
 
@@ -29,14 +29,14 @@ object Notifier {
     private const val CH_EVENTS = "events"
     private const val ACTION = "com.opensource.agecalculator.REMINDER"
     private const val DAY = 86_400_000L
+    private const val MAX_PEOPLE = 30
 
     // ---------- public API ----------
     fun createChannels(ctx: Context) {
-        if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_UPDATES, "Age updates", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Daily, weekly and monthly age updates" })
-        nm.createNotificationChannel(NotificationChannel(CH_BDAY, "Birthdays", NotificationManager.IMPORTANCE_HIGH).apply { description = "Birthday reminders" })
-        nm.createNotificationChannel(NotificationChannel(CH_EVENTS, "Events", NotificationManager.IMPORTANCE_HIGH).apply { description = "Event countdown reminders" })
+        nm.createNotificationChannel(NotificationChannel(CH_UPDATES, ctx.getString(R.string.ch_updates), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_BDAY, ctx.getString(R.string.ch_birthdays), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_EVENTS, ctx.getString(R.string.ch_events), NotificationManager.IMPORTANCE_HIGH))
     }
 
     /** Called from the web UI with the reminder settings (JSON). */
@@ -53,9 +53,8 @@ object Notifier {
             val id = s.toIntOrNull() ?: return@forEach
             pending(ctx, id, "", "", "", false)?.let { am.cancel(it); it.cancel() }
         }
-        val cfg = try { JSONObject(sp.getString("config", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
         val ids = HashSet<String>()
-        for (j in buildJobs(cfg)) {
+        for (j in buildJobs(config(ctx))) {
             val pi = pending(ctx, j.id, j.kind, j.name, j.date, true) ?: continue
             try {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, j.at, pi)
@@ -69,29 +68,26 @@ object Notifier {
     fun show(ctx: Context, kind: String, name: String, date: String) {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
         createChannels(ctx)
-        val (title, text, channel) = compose(kind, name, date)
+        val (title, text, channel) = compose(ctx, kind, name, date)
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val content = open?.let { PendingIntent.getActivity(ctx, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
         val nid = (kind + name + date).hashCode()
-        val n = NotificationCompat.Builder(ctx, channel)
+        val b = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_notify)
-            .setColor(0xFF8B5CF6.toInt())
+            .setColor(0xFF9333EA.toInt())
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(content)
             .setAutoCancel(true)
-            .also {
-                if (kind != "test") {
-                    it.addAction(0, ctx.getString(R.string.snooze_1h), snoozePi(ctx, kind, name, date, 60, nid))
-                    it.addAction(0, ctx.getString(R.string.snooze_day), snoozePi(ctx, kind, name, date, 1440, nid))
-                }
-            }
             .setPriority(if (channel == CH_UPDATES) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
-            .build()
-        try { NotificationManagerCompat.from(ctx).notify(nid, n) } catch (e: SecurityException) { }
+        if (kind != "test") {
+            b.addAction(0, ctx.getString(R.string.snooze_1h), snoozePi(ctx, kind, name, date, 60, nid))
+            b.addAction(0, ctx.getString(R.string.snooze_day), snoozePi(ctx, kind, name, date, 1440, nid))
+        }
+        try { NotificationManagerCompat.from(ctx).notify(nid, b.build()) } catch (e: SecurityException) { }
     }
 
     // ---------- snooze ----------
@@ -115,12 +111,22 @@ object Notifier {
     }
 
     // ---------- scheduling ----------
+    private fun config(ctx: Context): JSONObject = try {
+        JSONObject(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("config", "{}") ?: "{}")
+    } catch (e: Exception) { JSONObject() }
+
     private fun pending(ctx: Context, id: Int, kind: String, name: String, date: String, create: Boolean): PendingIntent? {
         val i = Intent(ctx, ReminderReceiver::class.java).setAction(ACTION)
             .setData(Uri.parse("chronoage://reminder/$id"))
             .putExtra("kind", kind).putExtra("name", name).putExtra("date", date)
         val flags = (if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE) or PendingIntent.FLAG_IMMUTABLE
         return PendingIntent.getBroadcast(ctx, id, i, flags)
+    }
+
+    private fun leadsOf(cfg: JSONObject): List<Int> {
+        val a = cfg.optJSONArray("lead") ?: return listOf(0, 1)
+        val l = (0 until a.length()).map { a.optInt(it, 0).coerceIn(0, 30) }.distinct().sorted().take(5)
+        return if (l.isEmpty()) listOf(0) else l
     }
 
     private fun buildJobs(cfg: JSONObject): List<Job> {
@@ -130,6 +136,7 @@ object Notifier {
         val m = tp.getOrNull(1)?.toIntOrNull() ?: 0
         val dob = cfg.optString("dob", "")
         val now = System.currentTimeMillis()
+        val leads = leadsOf(cfg)
 
         if (cfg.optBoolean("daily")) out.add(Job(1, "daily", "", dob, nextDaily(h, m)))
         if (cfg.optBoolean("weekly")) out.add(Job(2, "weekly", "", dob, nextWeekly(cfg.optInt("wday", 2), h, m)))
@@ -139,23 +146,26 @@ object Notifier {
             val people = ArrayList<Pair<String, String>>()
             if (parse(dob) != null) people.add("" to dob)
             val arr = cfg.optJSONArray("profiles")
-            if (arr != null) for (i in 0 until minOf(arr.length(), 30)) {
+            if (arr != null) for (i in 0 until minOf(arr.length(), MAX_PEOPLE)) {
                 val p = arr.optJSONObject(i) ?: continue
                 people.add(p.optString("name") to p.optString("dob"))
             }
             people.forEachIndexed { i, (name, d) ->
                 val c = parse(d) ?: return@forEachIndexed
-                out.add(Job(100 + i * 2, "bday", name, d, nextBday(c, h, m, 0)))
-                out.add(Job(101 + i * 2, "bday1", name, d, nextBday(c, h, m, 1)))
+                leads.forEachIndexed { k, lead ->
+                    out.add(Job(100 + i * 10 + k, if (lead == 0) "bday" else "bday:$lead", name, d, nextBday(c, h, m, lead)))
+                }
             }
         }
 
-        val ev = cfg.optJSONObject("event")
-        val ec = ev?.let { parse(it.optString("date")) }
-        if (ev != null && ec != null) {
+        val evs = cfg.optJSONArray("events")
+        if (evs != null) for (i in 0 until minOf(evs.length(), MAX_PEOPLE)) {
+            val ev = evs.optJSONObject(i) ?: continue
+            val ec = parse(ev.optString("date")) ?: continue
             val name = ev.optString("name", "Event")
-            at(ec, h, m, 0).takeIf { it > now }?.let { out.add(Job(10, "event", name, "", it)) }
-            at(ec, h, m, 1).takeIf { it > now }?.let { out.add(Job(11, "event1", name, "", it)) }
+            leads.forEachIndexed { k, lead ->
+                at(ec, h, m, lead).takeIf { it > now }?.let { out.add(Job(500 + i * 10 + k, if (lead == 0) "event" else "event:$lead", name, "", it)) }
+            }
         }
         return out
     }
@@ -202,7 +212,7 @@ object Notifier {
         return now + DAY
     }
 
-    // ---------- date helpers (Calendar only: works on API 24+) ----------
+    // ---------- date helpers (Calendar only) ----------
     internal fun parse(iso: String): Calendar? {
         val p = iso.split("-")
         if (p.size != 3) return null
@@ -243,44 +253,69 @@ object Notifier {
     }
 
     // ---------- messages ----------
-    private fun compose(kind: String, name: String, date: String): Triple<String, String, String> {
+    /** "Maa in 3 d, Rahul today" for birthdays in the next 7 days, or null if none. */
+    private fun digest(ctx: Context, now: Calendar): Triple<String, String, String>? {
+        val cfg = config(ctx)
+        val items = ArrayList<Pair<String, Int>>()
+        parse(cfg.optString("dob"))?.let { d -> val x = nextBdayDays(d, now); if (x in 0..7) items.add(ctx.getString(R.string.notif_you) to x) }
+        cfg.optJSONArray("profiles")?.let { a ->
+            for (i in 0 until minOf(a.length(), MAX_PEOPLE)) {
+                val p = a.optJSONObject(i) ?: continue
+                val d = parse(p.optString("dob")) ?: continue
+                val x = nextBdayDays(d, now)
+                if (x in 0..7) items.add(p.optString("name") to x)
+            }
+        }
+        if (items.isEmpty()) return null
+        items.sortBy { it.second }
+        val body = items.joinToString(", ") { (nm, x) ->
+            if (x == 0) ctx.getString(R.string.notif_digest_today, nm) else ctx.getString(R.string.notif_digest_item, nm, x)
+        }
+        return Triple(ctx.getString(R.string.notif_digest_title), body, CH_BDAY)
+    }
+
+    private fun compose(ctx: Context, kind: String, name: String, date: String): Triple<String, String, String> {
         val now = GregorianCalendar()
         val dob = parse(date)
-        val generic = Triple("🎂 ChronoAge", "Apni birth date save kijiye — phir yahan aapki age updates milengi.", CH_UPDATES)
-        return when (kind) {
+        val base = kind.substringBefore(':')
+        val n = kind.substringAfter(':', "0").toIntOrNull() ?: 0
+        val generic = Triple(ctx.getString(R.string.notif_generic_title), ctx.getString(R.string.notif_generic), CH_UPDATES)
+        return when (base) {
             "daily" -> {
                 val b = dob ?: return generic
                 val (y, mo, d) = ageOf(b, now)
                 val days = daysBetween(b, now)
                 val text = when (now.get(Calendar.DAY_OF_YEAR) % 4) {
-                    0 -> "Aap $y saal $mo mahine $d din ke ho chuke ho — kya baat hai! 🎉"
-                    1 -> "Ab tak ${"%,d".format(days)} din jee chuke ho. Har din kimti hai ✨"
-                    2 -> "Aapka dil ab tak lagbhag ${days * 1440L * 72 / 1_000_000} million baar dhadak chuka hai ❤️"
-                    else -> "Agle birthday mein sirf ${nextBdayDays(b, now)} din baaki! 🎂"
+                    0 -> ctx.getString(R.string.notif_daily_0, y, mo, d)
+                    1 -> ctx.getString(R.string.notif_daily_1, "%,d".format(days))
+                    2 -> ctx.getString(R.string.notif_daily_2, days * 1440L * 72 / 1_000_000)
+                    else -> ctx.getString(R.string.notif_daily_3, nextBdayDays(b, now))
                 }
-                Triple("🌅 Aaj ka Age Update", text, CH_UPDATES)
+                Triple(ctx.getString(R.string.notif_daily_title), text, CH_UPDATES)
             }
             "weekly" -> {
+                digest(ctx, now)?.let { return it }
                 val b = dob ?: return generic
-                Triple("📅 Weekly Check-in", "Ek aur hafta guzra! Aap ${daysBetween(b, now) / 7} hafton ke ho chuke ho. Birthday mein ${nextBdayDays(b, now)} din baaki.", CH_UPDATES)
+                Triple(ctx.getString(R.string.notif_weekly_title), ctx.getString(R.string.notif_weekly, daysBetween(b, now) / 7, nextBdayDays(b, now)), CH_UPDATES)
             }
             "monthly" -> {
                 val b = dob ?: return generic
                 val (y, mo, _) = ageOf(b, now)
-                Triple("🗓️ Monthly Update", "Naya mahina mubarak! Aap ab ${y * 12 + mo} mahine ke ho chuke ho.", CH_UPDATES)
+                Triple(ctx.getString(R.string.notif_monthly_title), ctx.getString(R.string.notif_monthly, y * 12 + mo), CH_UPDATES)
             }
             "bday" -> {
-                val b = dob ?: return Triple("🎉 Birthday", "Aaj kisi ka birthday hai!", CH_BDAY)
-                val y = now.get(Calendar.YEAR) - b.get(Calendar.YEAR)
-                if (name.isEmpty()) Triple("🎉 Happy Birthday!", "Aaj aapka birthday hai — $y saal ke ho gaye! 🎂", CH_BDAY)
-                else Triple("🎉 $name ka Birthday", "Aaj $name ka birthday hai ($y saal). Wish karna mat bhoolna! 🎈", CH_BDAY)
+                val b = dob ?: return Triple(ctx.getString(R.string.notif_bday_title_me), "", CH_BDAY)
+                val target = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, n) }
+                val y = target.get(Calendar.YEAR) - b.get(Calendar.YEAR)
+                when {
+                    n == 0 && name.isEmpty() -> Triple(ctx.getString(R.string.notif_bday_title_me), ctx.getString(R.string.notif_bday_me, y), CH_BDAY)
+                    n == 0 -> Triple(ctx.getString(R.string.notif_bday_title, name), ctx.getString(R.string.notif_bday, name, y), CH_BDAY)
+                    name.isEmpty() -> Triple(ctx.getString(R.string.notif_bday_soon_title_me, n), ctx.getString(R.string.notif_bday_soon_me, n), CH_BDAY)
+                    else -> Triple(ctx.getString(R.string.notif_bday_soon_title, n, name), ctx.getString(R.string.notif_bday_soon, name, n), CH_BDAY)
+                }
             }
-            "bday1" ->
-                if (name.isEmpty()) Triple("🎈 Kal aapka Birthday hai!", "Bas ek din baaki — tayyar ho jaiye! 🎂", CH_BDAY)
-                else Triple("🎈 Kal $name ka Birthday", "Kal $name ka birthday hai. Gift ya wish plan kar lijiye!", CH_BDAY)
-            "event" -> Triple("⏳ $name", "Aaj hi hai! All the best 🎯", CH_EVENTS)
-            "event1" -> Triple("⏳ Kal: $name", "Sirf ek din baaki — taiyari kar lijiye!", CH_EVENTS)
-            else -> Triple("🔔 Notifications chalu hain", "Badhai ho! ChronoAge ab aapko time par yaad dilata rahega.", CH_UPDATES)
+            "event" -> Triple("⏳ $name", if (n == 0) ctx.getString(R.string.notif_event_today) else ctx.getString(R.string.notif_event_soon, n), CH_EVENTS)
+            else -> Triple(ctx.getString(R.string.notif_test_title), ctx.getString(R.string.notif_test), CH_UPDATES)
         }
     }
 }
