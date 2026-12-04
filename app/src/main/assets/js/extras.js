@@ -20,16 +20,17 @@
   }
   function people() {
     const n = today();
-    list = CA.profs().map((p, i) => { const d = E.parseLocalDate(p.dob); return d && { p, i, d, nb: E.getNextBirthday(d, n) }; }).filter(Boolean).sort((a, b) => a.nb.daysLeft - b.nb.daysLeft);
-    $('pp-empty').classList.toggle('hidden', !!list.length);
+    $('pp-tools').classList.toggle('hidden', CA.profs().length < 4);
+    list = CA.profs().map((p, i) => { const d = E.parseLocalDate(p.dob); return d && { p, i, d, nb: E.getNextBirthday(d, n) }; }).filter(Boolean).filter(match).sort(cmp);
+    $('pp-empty').classList.toggle('hidden', !!CA.profs().length);
     const td = list.filter((x) => x.nb.daysLeft === 0);
     $('pp-today').classList.toggle('hidden', !td.length);
     $('pp-today').textContent = t('🎉 Today: {0}', td.map((x) => x.p.name).join(', '));
-    $('pp-list').innerHTML = list.map((x, k) => '<div class="card pcard"><div class="prow"><div class="av">' + rinfo(x.p.rel)[1] + '</div><div class="pinfo"><b>' + CA.esc(x.p.name) + '</b><span class="muted sm">' + t(rinfo(x.p.rel)[2]) + ' • ' + dstr(x.d) + ' • ' + t('turns {0}', x.nb.nextBday.getFullYear() - x.d.getFullYear()) + '</span></div><div class="pdays"><b>' + (x.nb.daysLeft === 0 ? '🎉' : x.nb.daysLeft) + '</b><span>' + (x.nb.daysLeft === 0 ? '' : t(x.nb.daysLeft === 1 ? 'day' : 'days')) + '</span></div></div><div class="pact">' +
+    $('pp-list').innerHTML = list.map((x, k) => '<div class="card pcard"><div class="prow"><div class="av">' + rinfo(x.p.rel)[1] + '</div><div class="pinfo"><b>' + CA.esc(x.p.name) + '</b><span class="muted sm">' + t(rinfo(x.p.rel)[2]) + ' • ' + dstr(x.d) + ' • ' + t('turns {0}', x.nb.nextBday.getFullYear() - x.d.getFullYear()) + '</span>' + (x.p.note ? '<span class="note">📝 ' + CA.esc(x.p.note) + '</span>' : '') + '</div><div class="pdays"><b>' + (x.nb.daysLeft === 0 ? '🎉' : x.nb.daysLeft) + '</b><span>' + (x.nb.daysLeft === 0 ? '' : t(x.nb.daysLeft === 1 ? 'day' : 'days')) + '</span></div></div><div class="pact">' +
       [['wish', '🎁', 'Wish'], ['cal', '📅', 'Calendar'], ['edit', '✏️', 'Edit'], ['del', '🗑️', 'Delete']].map(([a, e, l]) => '<button type="button" data-a="' + a + '" data-k="' + k + '" aria-label="' + t(l) + '">' + e + '</button>').join('') + '</div></div>').join('');
   }
   function reset() {
-    editing = -1; $('pp-name').value = ''; $('pp-dob').value = ''; setRel('friend');
+    editing = -1; $('pp-name').value = ''; $('pp-dob').value = ''; $('pp-note').value = ''; setRel('friend');
     $('pp-title').textContent = t('➕ Add Birthday'); $('pp-cancel').classList.add('hidden');
   }
   $('pp-rel').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { CA.haptic(); setRel(b.dataset.r); } });
@@ -38,7 +39,7 @@
     const name = $('pp-name').value.trim(), dob = $('pp-dob').value;
     if (!name) return CA.toast(t('Enter a name first'));
     if (!E.parseLocalDate(dob)) return CA.toast(t('Choose a valid date of birth'));
-    const l = CA.profs(), rec = { name, dob, rel };
+    const l = CA.profs(), rec = { name, dob, rel, note: $('pp-note').value.trim() };
     if (editing >= 0 && l[editing]) l[editing] = rec; else l.unshift(rec);
     store.set(K.prof, l.slice(0, 30)); reset(); CA.renderProfiles(); CA.toast(t('Person saved')); CA.haptic();
   });
@@ -49,7 +50,7 @@
     if (a === 'wish') { const w = WISH[CA.lang()] || WISH.en; CA.share((w[x.p.rel] || w.other).replace(/\{n\}/g, x.p.name)); }
     if (a === 'cal') { if (B && B.addToCalendar) { try { B.addToCalendar(x.p.name + ' 🎂', iso(x.nb.nextBday)); } catch (_) {} } else CA.toast(t('Calendar works in the Android app')); }
     if (a === 'edit') {
-      editing = x.i; $('pp-name').value = x.p.name; $('pp-dob').value = x.p.dob; setRel(x.p.rel || 'other');
+      editing = x.i; $('pp-name').value = x.p.name; $('pp-dob').value = x.p.dob; $('pp-note').value = x.p.note || ''; setRel(x.p.rel || 'other');
       $('pp-title').textContent = t('✏️ Edit person'); $('pp-cancel').classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     if (a === 'del') { const l = CA.profs(); l.splice(x.i, 1); store.set(K.prof, l); CA.renderProfiles(); CA.toast(t('Person deleted')); }
@@ -79,9 +80,12 @@
     const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, P[0]); g.addColorStop(0.55, P[1]); g.addColorStop(1, P[2]); x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.fillStyle = 'rgba(255,255,255,.1)'; [[140, 190, 300], [960, 1180, 380], [930, 120, 180]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); });
     rr(x, 70, 250, 940, 900, 64); x.fillStyle = 'rgba(255,255,255,.16)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3; x.stroke();
-    rr(x, 70, 70, 110, 110, 32); x.fillStyle = 'rgba(255,255,255,.22)'; x.fill();
-    x.strokeStyle = '#fff'; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); x.arc(125, 125, 34, -1.2, 4.2); x.stroke();
-    x.beginPath(); x.moveTo(125, 105); x.lineTo(125, 125); x.lineTo(140, 135); x.stroke();
+    x.save(); x.translate(70, 70); x.scale(110 / 64, 110 / 64);
+    rr(x, 0, 0, 64, 64, 18); x.fillStyle = 'rgba(255,255,255,.24)'; x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineCap = 'round'; x.stroke(new Path2D('M49.85,27.5A19,19 0 1,1 35.3,15.29'));
+    x.save(); x.translate(32, 35); x.scale(1.3, 1.3); x.translate(-32, -35); x.fillStyle = '#FFD166'; x.fill(new Path2D('M32,24.5c3.2,3.6 6.2,6.6 6.2,10.6a6.2,6.2 0 0,1 -12.4,0c0,-2.2 1,-4 2.6,-5.4 .3,1.6 1.1,2.4 2,2.7 .1,-2.9 .7,-5.6 1.6,-7.9z')); x.restore();
+    x.fillStyle = '#fff'; x.fill(new Path2D('M32.1,15.29a3.2,3.2 0 1,0 6.4,0a3.2,3.2 0 1,0 -6.4,0z')); x.fillStyle = '#FEF9C3'; x.fill(new Path2D('M47,9.5l1.4,4.1 4.1,1.4 -4.1,1.4 -1.4,4.1 -1.4,-4.1 -4.1,-1.4 4.1,-1.4z'));
+    x.restore();
     x.fillStyle = '#fff'; x.textAlign = 'left'; x.font = '800 56px system-ui,sans-serif'; x.fillText('ChronoAge', 205, 150);
     x.textAlign = 'center';
     if (name) { x.font = '700 64px system-ui,sans-serif'; x.fillText(name, W / 2, 360); }
@@ -118,6 +122,14 @@
   $('cardbtn').addEventListener('click', () => { CA.haptic(); openCard(); });
 
   /* ---------- wiring ---------- */
+  let sortMode = 'next';
+  const match = (x) => { const q = ($('pp-q').value || '').trim().toLowerCase(); return !q || (x.p.name + ' ' + (x.p.note || '') + ' ' + t(rinfo(x.p.rel)[2])).toLowerCase().includes(q); };
+  const cmp = (a, b) => (sortMode === 'name' ? a.p.name.localeCompare(b.p.name) : sortMode === 'age' ? a.d - b.d : a.nb.daysLeft - b.nb.daysLeft);
+  $('pp-q').addEventListener('input', people);
+  $('pp-sort').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    sortMode = b.dataset.s; document.querySelectorAll('#pp-sort button').forEach((y) => y.classList.toggle('on', y === b)); CA.haptic(); people();
+  });
   const a0 = CA.after, r0 = CA.relang;
   CA.after = (l) => { if (a0) a0(l); people(); party(l); };
   CA.relang = () => { if (r0) r0(); setRel(rel); people(); $('pp-title').textContent = editing >= 0 ? t('✏️ Edit person') : t('➕ Add Birthday'); };
