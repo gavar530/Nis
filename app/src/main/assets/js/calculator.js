@@ -79,9 +79,25 @@ window.AgeCalcEngine = (function () {
     return 'Capricorn';
   }
 
-  function getChineseZodiac(year) {
+  // Chinese zodiac follows the Chinese lunar year (Jan/Feb births before Lunar New Year belong to the previous animal).
+  function chineseYear(date) {
+    try {
+      const p = new Intl.DateTimeFormat('en-u-ca-chinese', { year: 'numeric' }).formatToParts(date).find((x) => x.type === 'relatedYear');
+      const y = p ? parseInt(p.value, 10) : NaN;
+      return isNaN(y) ? null : y;
+    } catch (_) { return null; }
+  }
+
+  function getChineseZodiac(input) {
     const animals = ['Monkey', 'Rooster', 'Dog', 'Pig', 'Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat'];
+    const year = input instanceof Date ? (chineseYear(input) ?? input.getFullYear()) : input;
     return animals[((year % 12) + 12) % 12];
+  }
+
+  // Biorhythm: three sine cycles (23 / 28 / 33 days) counted from birth — a fun feature, not science.
+  function getBiorhythm(days) {
+    const f = (p) => Math.sin((2 * Math.PI * days) / p);
+    return { physical: f(23), emotional: f(28), intellectual: f(33) };
   }
 
   function getBirthstone(month) {
@@ -160,6 +176,7 @@ window.AgeCalcEngine = (function () {
     getGeneration,
     getWesternZodiac,
     getChineseZodiac,
+    getBiorhythm,
     getBirthstone,
     getNextBirthday,
     getPlanetaryAges,
