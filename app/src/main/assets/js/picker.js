@@ -14,7 +14,7 @@
 
   function paint(el) {
     const v = parse(el.value), b = el._b;
-    b.querySelector('.t').textContent = v ? new Date(v.y, v.m, v.d).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : tr('Select date');
+    b.querySelector('.t').textContent = v ? new Date(v.y, v.m, v.d).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' }) : tr('Select date');
     b.classList.toggle('empty', !v);
   }
   const days = () => Array.from({ length: dim(st.y, st.m) }, (_, i) => i + 1);
