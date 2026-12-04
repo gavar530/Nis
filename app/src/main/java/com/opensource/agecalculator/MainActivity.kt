@@ -8,6 +8,10 @@ import android.util.Base64
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import android.provider.CalendarContract
 import java.util.GregorianCalendar
 import java.util.TimeZone
@@ -124,6 +128,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Shares any generated file (.ics calendar, .csv, backup .json) through the share sheet. */
+        @JavascriptInterface
+        fun shareFile(name: String, mime: String, b64: String) = runOnUiThread {
+            try {
+                val f = File(shareDir(), name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                f.writeBytes(Base64.decode(b64, Base64.DEFAULT))
+                chooser(
+                    Intent(Intent.ACTION_SEND).setType(mime)
+                        .putExtra(Intent.EXTRA_STREAM, uriFor(f))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            } catch (e: Exception) { /* nothing to share */ }
+        }
+
         @JavascriptInterface
         fun setSecure(on: Boolean) = runOnUiThread {
             if (on) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -136,18 +154,45 @@ class MainActivity : AppCompatActivity() {
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
             ) == BiometricManager.BIOMETRIC_SUCCESS
 
+        private var lastNonce = ""
+        private val bioKey = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        private fun sign(n: String): String = Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(bioKey, "HmacSHA256"))
+            doFinal("$n:ok".toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+
+        /** Confirms the fingerprint result came from the native prompt (a script cannot fake it). */
         @JavascriptInterface
-        fun biometricAuth() = runOnUiThread {
+        fun biometricVerify(nonce: String, sig: String): Boolean {
+            val ok = lastNonce.isNotEmpty() && nonce == lastNonce &&
+                MessageDigest.isEqual(sig.toByteArray(), sign(nonce).toByteArray())
+            lastNonce = ""
+            return ok
+        }
+
+        @JavascriptInterface
+        fun biometricAuth(nonce: String) = runOnUiThread {
+            lastNonce = nonce
             if (Build.VERSION.SDK_INT < 28) { js("window.__onBio && window.__onBio(false)"); return@runOnUiThread }
             val prompt = BiometricPrompt.Builder(this@MainActivity)
                 .setTitle(getString(R.string.app_name))
                 .setNegativeButton(getString(R.string.use_pin), mainExecutor) { _, _ -> js("window.__onBio && window.__onBio(false)") }
                 .build()
             prompt.authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { js("window.__onBio && window.__onBio(true)") }
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { js("window.__onBio && window.__onBio(true,'${sign(nonce)}')") }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { js("window.__onBio && window.__onBio(false)") }
             })
         }
+
+        // ----- Data Guard (uninstall / clear-data protection, see DataGuard.kt) -----
+        @JavascriptInterface
+        fun setGuard(json: String, proof: String): Boolean = Guard.set(this@MainActivity, json, proof)
+
+        @JavascriptInterface
+        fun guardStatus(): String = Guard.status(this@MainActivity)
+
+        @JavascriptInterface
+        fun openGuardSetup() = runOnUiThread { Guard.openSetup(this@MainActivity) }
 
         @JavascriptInterface
         fun addToCalendar(title: String, iso: String) = runOnUiThread {
@@ -193,6 +238,7 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, true)
         applyBars(false)
         Notifier.createChannels(this)
+        WebView.setWebContentsDebuggingEnabled(false)
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
