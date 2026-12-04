@@ -124,3 +124,18 @@ textarea{width:100%;min-height:78px;padding:12px;border-radius:14px;border:1px s
 .card-box #cardimg{display:block;width:min(100%,300px);margin:4px auto 12px;border-radius:20px;box-shadow:0 14px 40px rgba(0,0,0,.45)}.card-box input{margin-bottom:4px}
 .btn-row .btn{padding-left:10px;padding-right:10px}
 #tab-people .lbl{margin-top:16px}
+
+/* v3.1 — native app feel */
+:root{color-scheme:dark light}
+html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none;-webkit-touch-callout:none}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body *{-webkit-user-select:none;user-select:none}
+input,textarea,.lk-code,#wish,.result b{-webkit-user-select:text;user-select:text}
+button,.rc,.dpbtn,select,label.sw{touch-action:manipulation}
+img,svg,canvas{-webkit-user-drag:none}
+:focus-visible{outline:2px solid var(--a2);outline-offset:2px;border-radius:12px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+::selection{background:color-mix(in srgb,var(--a1) 45%,transparent);color:#fff}
+input[type=search]{-webkit-appearance:none;appearance:none}
+@media(max-width:340px){.app{padding-left:10px;padding-right:10px}.card{padding:13px;border-radius:20px}}
+@media(min-width:700px){.app{max-width:620px}}
