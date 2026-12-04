@@ -12,7 +12,8 @@
   'use strict';
   const CA = window.CA, K = CA.K, store = CA.store, t = CA.t, B = CA.B, $ = (id) => document.getElementById(id);
   K.lock = 'chronoage_lock_v2'; // same key: purane users apne-aap upgrade ho jayenge
-  const PIN_LEN = 6, REC_LEN = 12, ITER = 200000, GRACE_MS = 10000; // GRACE_MS = 0 => background se aate hi lock
+  let PIN_LEN = (() => { try { return +localStorage.getItem('chronoage_pinlen') === 4 ? 4 : 6; } catch (_) { return 6; } })();
+  const REC_LEN = 12, ITER = 200000, GRACE_MS = 10000; // GRACE_MS = 0 => background se aate hi lock
   const STEPS = [30e3, 60e3, 300e3, 900e3, 3600e3];
   const root = document.documentElement, enc = new TextEncoder();
   let buf = '', mode = 'unlock', first = '', after = null, hiddenAt = 0, need = 4, cd = 0;
@@ -65,7 +66,7 @@
   $('keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'].map((k) => '<button type="button" data-k="' + k + '">' + (k === 'del' ? '⌫' : k === 'bio' ? '👆' : k) + '</button>').join('');
 
   function lockUI(on) { root.classList.toggle('ca-locked', !!on); }
-  function paint() { document.querySelectorAll('#dots i').forEach((d, i) => d.classList.toggle('f', i < buf.length)); }
+  function paint() { lenUI(); document.querySelectorAll('#dots i').forEach((d, i) => d.classList.toggle('f', i < buf.length)); }
   function renderDots() { $('dots').innerHTML = '<i></i>'.repeat(need); paint(); }
   function err(msg) { $('lk-sub').textContent = t(msg); el.classList.add('shake'); CA.haptic(); setTimeout(() => el.classList.remove('shake'), 400); buf = ''; paint(); }
   function secure() { nat('setSecure', !!get()); }
@@ -85,6 +86,21 @@
     put({ fails: n, until: pen ? c + pen : 0, seen: c });
     err(msg || 'Wrong PIN'); countdown();
   }
+
+  /* 4 / 6 digit chooser (visible only while creating a new PIN) */
+  const lenBar = document.createElement('div'); lenBar.id = 'lk-len'; lenBar.className = 'seg lenseg hidden';
+  lenBar.innerHTML = '<button type="button" data-n="4"></button><button type="button" data-n="6"></button>';
+  $('dots').parentNode.insertBefore(lenBar, $('dots'));
+  function lenUI() {
+    const on = mode === 'set1' && !buf && !first;
+    lenBar.classList.toggle('hidden', !on);
+    if (on) [...lenBar.children].forEach((b) => { b.classList.toggle('on', +b.dataset.n === PIN_LEN); b.textContent = t(b.dataset.n + ' digits'); });
+  }
+  lenBar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || mode !== 'set1' || first || buf) return;
+    PIN_LEN = +b.dataset.n; try { localStorage.setItem('chronoage_pinlen', PIN_LEN); } catch (_) {}
+    need = PIN_LEN; renderDots(); CA.haptic();
+  });
 
   function show(m, title, cb) {
     const L = get();
@@ -137,7 +153,7 @@
     if (!(B && B.guardStatus)) return;
     let r = $('guard-row');
     if (!r) {
-      r = document.createElement('div'); r.id = 'guard-row'; r.className = 'row hidden';
+      r = document.createElement('div'); r.id = 'guard-row'; r.className = 'guard-row hidden';
       r.innerHTML = '<span id="guard-txt"></span><button id="guard-btn" class="link" type="button"></button>';
       const a = $('lk-change'); a.parentNode.insertBefore(r, a.nextSibling);
       $('guard-btn').addEventListener('click', () => nat('openGuardSetup'));
